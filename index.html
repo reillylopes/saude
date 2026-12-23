@@ -476,6 +476,16 @@
           <div><label>Data da Coleta *</label><input type="date" id="inExData"></div>
           <div><label>Laboratório</label><input type="text" id="inExLab" placeholder="Hosp. Evangélico"></div>
         </div>
+
+        <div style="background:#eff6ff; border:1px dashed #2563eb; border-radius:12px; padding:12px; margin-top:10px; text-align:center;">
+          <div style="font-size:12px; font-weight:700; color:#1e40af; margin-bottom:6px;">✨ Importação Automática (IA)</div>
+          <input type="file" id="inExArquivoIA" accept="application/pdf,image/*" style="display:none;" onchange="importarExameIA(this)">
+          <button type="button" class="btn btn-primary" style="margin-top:0;" onclick="document.getElementById('inExArquivoIA').click()">
+            📄 Importar PDF ou Foto do Exame
+          </button>
+          <div style="font-size:10.5px; color:#64748b; margin-top:6px;">A IA lê o laudo e preenche sua planilha automaticamente.</div>
+        </div>
+
         <div id="listaInputsExames" style="margin-top:8px;"></div>
         <button class="btn btn-outline" onclick="adicionarLinhaExame()">+ Outro Exame</button>
         <button class="btn btn-primary" onclick="enviarExames()">Salvar Exames</button>
@@ -1008,7 +1018,7 @@
     div.innerHTML = `
       <div class="form-grid">
         <div><label style="margin-top:0;">Exame *</label><input type="text" list="examesSugestoes" class="ex-nome"></div>
-        <div><label style="margin-top:0;">Categoria</label><select class="ex-cat"><option>Lipidograma</option><option>Glicemia / Metabólico</option><option>Hormonal</option><option>Renal & Muscular</option><option>Hepático</option><option>Vitaminas & Minerais</option></select></div>
+        <div><label style="margin-top:0;">Categoria</label><select class="ex-cat"><option>Lipidograma</option><option>Glicemia / Metabólico</option><option>Hormonal</option><option>Renal & Muscular</option><option>Hepático</option><option>Vitaminas & Minerais</option><option>Tireoide</option><option>Hemograma</option></select></div>
         <div><label>Resultado *</label><input type="text" class="ex-res"></div>
         <div><label>Unidade</label><input type="text" class="ex-uni"></div>
         <div><label>Ref. Mín</label><input type="text" class="ex-min"></div>
@@ -1067,6 +1077,35 @@
     await apiPost("saude_exames", { dataExame, laboratorio, listaExames });
     toast("Exames salvos!"); document.getElementById("listaInputsExames").innerHTML = "";
     carregarDados(); mudarAba("exames");
+  }
+
+  function importarExameIA(input) {
+    if (!input.files || !input.files[0]) return;
+    const file = input.files[0];
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      toast("Lendo laudo com IA...");
+      try {
+        const res = await apiPost("saude_exame_ia", {
+          base64Data: e.target.result,
+          mimeType: file.type,
+          dataFallback: document.getElementById("inExData").value,
+          laboratorioFallback: document.getElementById("inExLab").value
+        });
+        input.value = "";
+        if (res && res.ok) {
+          toast(`✓ ${res.count} exames salvos!`);
+          await carregarDados();
+          mudarAba("exames");
+        } else {
+          toast(res && res.error ? res.error : "Erro ao importar exame");
+        }
+      } catch (err) {
+        input.value = "";
+        toast("Falha ao enviar arquivo");
+      }
+    };
+    reader.readAsDataURL(file);
   }
 </script>
 </body>
