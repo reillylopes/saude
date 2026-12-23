@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Saúde">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <title>Monitor de Saúde | Reilly</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #2563eb;
+      --primary-light: #eff6ff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --green: #16a34a;
+      --green-bg: #dcfce7;
+      --red: #dc2626;
+      --red-bg: #fee2e2;
+      --amber: #d97706;
+      --amber-bg: #fef3c7;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: calc(88px + env(safe-area-inset-bottom));
+    }
+
+    header {
+      background: var(--card);
+      padding: calc(12px + env(safe-area-inset-top)) 16px 12px 16px;
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 50;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .user-info { display: flex; align-items: center; gap: 11px; }
+    .avatar-wrap {
+      width: 42px; height: 42px; border-radius: 50%; overflow: hidden;
+      background: var(--primary-light); color: var(--primary); font-weight: 800; font-size: 16px;
+      display: flex; align-items: center; justify-content: center; border: 2px solid var(--primary);
+    }
+    .avatar-wrap img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
+    .user-title { font-weight: 800; font-size: 16px; }
+    .user-sub { font-size: 11.5px; color: var(--muted); }
+
+    .container { max-width: 600px; margin: 0 auto; padding: 12px; }
+    .card {
+      background: var(--card); border-radius: 18px; padding: 15px;
+      border: 1px solid var(--border); margin-bottom: 13px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+    .card-title { font-size: 14px; font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+    .kpi-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+    .stat-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 13px; padding: 12px; }
+    .stat-lbl { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .stat-val { font-size: 20px; font-weight: 800; margin-top: 3px; }
+    .stat-sub { font-size: 11px; margin-top: 3px; font-weight: 600; }
+
+    .progress-bar-bg { height: 8px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+    .progress-bar-fill { height: 100%; background: linear-gradient(90deg, #2563eb, #16a34a); border-radius: 99px; }
+
+    .body-map-wrapper {
+      display: grid; grid-template-columns: 1fr 142px 1fr; gap: 4px; align-items: center; margin-top: 4px;
+    }
+    .body-col { display: flex; flex-direction: column; gap: 7px; }
+    .body-tag {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 6px 7px;
+    }
+    .body-tag.left { text-align: right; border-right: 3px solid var(--primary); }
+    .body-tag.right { text-align: left; border-left: 3px solid var(--primary); }
+    .bt-name { font-size: 9px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.2px; }
+    .bt-main { font-size: 12px; font-weight: 800; color: var(--text); margin-top: 1px; }
+    .bt-sub { font-size: 9px; color: var(--muted); margin-top: 1px; }
+
+    .photo-comp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .photo-slot { border: 1px solid var(--border); border-radius: 13px; overflow: hidden; background: #f8fafc; display: flex; flex-direction: column; }
+    .photo-badge { font-size: 10px; font-weight: 800; text-align: center; padding: 6px 4px; color: #fff; letter-spacing: 0.5px; }
+    .photo-badge.antes { background: linear-gradient(90deg, #f43f5e, #fb7185); }
+    .photo-badge.depois { background: linear-gradient(90deg, #3b82f6, #2563eb); }
+    .photo-frame {
+      width: 100%;
+      aspect-ratio: 3 / 4.2;
+      min-height: 270px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: #0f172a; position: relative; overflow: hidden; cursor: pointer;
+    }
+    .photo-frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .photo-empty-box {
+      width: 100%; height: 100%; background: #f1f5f9;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; color: var(--muted); padding: 12px;
+    }
+    .photo-footer { padding: 6px; background: #fff; border-top: 1px solid var(--border); }
+    .photo-footer select { padding: 6px 8px; font-size: 12px; }
+
+    #cropModal {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.82); z-index: 999;
+      display: none; align-items: center; justify-content: center; padding: 14px; overflow-y: auto;
+    }
+    .crop-card { background: #fff; border-radius: 18px; padding: 15px; width: 100%; max-width: 380px; }
+    .crop-viewport {
+      width: 220px; height: 310px; margin: 8px auto; border: 2px solid var(--primary);
+      border-radius: 12px; overflow: hidden; position: relative; background: #0f172a;
+    }
+    .crop-guide {
+      position: absolute; inset: 0; pointer-events: none;
+      border-top: 1px dashed rgba(255,255,255,0.45); border-bottom: 1px dashed rgba(255,255,255,0.45);
+    }
+    .crop-guide::before {
+      content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1px dashed rgba(255,255,255,0.45);
+    }
+    .crop-guide::after {
+      content: ""; position: absolute; top: 22%; left: 0; right: 0; border-top: 1px dashed rgba(56,189,248,0.85);
+    }
+
+    .med-card { border: 1px solid var(--border); border-radius: 14px; padding: 13px; margin-bottom: 10px; background: #f8fafc; }
+    .med-card.late { border-left: 4px solid var(--red); background: #fffafa; }
+    .med-card.ok { border-left: 4px solid var(--green); }
+    .med-actions { display: grid; grid-template-columns: 1.25fr 1fr; gap: 8px; margin-top: 10px; align-items: center; }
+
+    .exam-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
+    .exam-row:last-child { border-bottom: none; }
+    .panel-pills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; -webkit-overflow-scrolling: touch; }
+    .panel-pill {
+      white-space: nowrap; padding: 7px 12px; border-radius: 20px; font-size: 11.5px; font-weight: 700;
+      border: 1px solid var(--border); background: #f8fafc; color: var(--muted); cursor: pointer;
+    }
+    .panel-pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .compare-selectors { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: center; margin-bottom: 10px; }
+    .before-after-bar {
+      display: grid; grid-template-columns: 1fr 1fr; border-radius: 8px; overflow: hidden;
+      font-size: 11px; font-weight: 800; letter-spacing: 1px; text-align: center; color: #fff; margin: 10px 0;
+    }
+    .bar-before { background: linear-gradient(90deg, #f43f5e, #fb7185); padding: 6px; }
+    .bar-after { background: linear-gradient(90deg, #3b82f6, #2563eb); padding: 6px; }
+    .comp-row { display: grid; grid-template-columns: 1fr 1.4fr 1fr; align-items: center; padding: 9px 4px; border-bottom: 1px solid #f1f5f9; text-align: center; }
+
+    .good { color: var(--green); }
+    .bad { color: var(--red); }
+    .neutral { color: var(--muted); }
+    .pill { font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 12px; display: inline-block; }
+    .pill-good { background: var(--green-bg); color: var(--green); }
+    .pill-bad { background: var(--red-bg); color: var(--red); }
+    .pill-warn { background: var(--amber-bg); color: var(--amber); }
+
+    input, select {
+      width: 100%; padding: 10px 11px; border: 1px solid var(--border); border-radius: 10px;
+      font-size: 15px; background: #fff; color: var(--text); outline: none;
+    }
+    label { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); margin-bottom: 4px; margin-top: 8px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .btn { width: 100%; padding: 11px 12px; border: none; border-radius: 11px; font-weight: 700; font-size: 13px; cursor: pointer; }
+    .btn-primary { background: var(--primary); color: #fff; margin-top: 10px; }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-outline { background: var(--primary-light); color: var(--primary); margin-top: 8px; }
+
+    nav.bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: var(--card);
+      border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(5, 1fr);
+      padding: 8px 4px calc(8px + env(safe-area-inset-bottom)) 4px; z-index: 90;
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--muted); font-size: 10.5px; font-weight: 600;
+      display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer;
+    }
+    .nav-btn.active { color: var(--primary); }
+    .nav-icon { font-size: 19px; }
+    .tab-section { display: none; }
+    .tab-section.active { display: block; }
+    .chart-box { position: relative; height: 215px; width: 100%; margin-top: 8px; }
+
+    #toast {
+      position: fixed; top: calc(16px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+      background: #0f172a; color: #fff; padding: 9px 16px; border-radius: 20px;
+      font-size: 12.5px; font-weight: 600; z-index: 1000; display: none; white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+
+<div id="toast"></div>
+
+<header>
+  <div class="user-info">
+    <div class="avatar-wrap">R</div>
+    <div>
+      <div class="user-title">Reilly</div>
+      <div class="user-sub" id="headerSub">Sincronizando dados...</div>
+    </div>
+  </div>
+  <button onclick="mudarAba('lancar')" style="background: var(--primary); color:#fff; border:none; padding:9px 13px; border-radius:10px; font-weight:700; font-size:12.5px; cursor:pointer;">
+    + Lançar
+  </button>
+</header>
+
+<div class="container">
+  <!-- ABA 1: INÍCIO -->
+  <section id="tab-inicio" class="tab-section active">
+    <div class="card">
+      <div class="card-title">
+        <span>Resumo da Evolução Física</span>
+        <span id="badgePesoTotal" class="pill pill-good">--</span>
+      </div>
+      <div class="kpi-grid-2">
+        <div class="stat-box">
+          <div class="stat-lbl">Peso Atual (Meta 80 kg)</div>
+          <div class="stat-val" id="iniPesoAtual">--</div>
+          <div class="stat-sub good" id="iniPesoSub">--</div>
+          <div class="progress-bar-bg"><div class="progress-bar-fill" id="iniPesoBar" style="width: 0%;"></div></div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Cintura Atual</div>
+          <div class="stat-val" id="iniCinturaAtual">--</div>
+          <div class="stat-sub good" id="iniCinturaSub">--</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Gordura Corporal</div>
+          <div class="stat-val" id="iniGordAtual">--</div>
+          <div class="stat-sub good" id="iniGordSub">--</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Massa Musc. Esquelética</div>
+          <div class="stat-val" id="iniMuscAtual">--</div>
+          <div class="stat-sub good" id="iniMuscSub">--</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Medicações & Suplementos Hoje</span>
+        <button onclick="mudarAba('medicacao')" style="background:none; border:none; color:var(--primary); font-size:12px; font-weight:700; cursor:pointer;">Gerenciar →</button>
+      </div>
+      <div id="resumoMedsInicio"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Perfil Laboratorial (Últimos Resultados)</span>
+        <button onclick="mudarAba('exames')" style="background:none; border:none; color:var(--primary); font-size:12px; font-weight:700; cursor:pointer;">Ver todos →</button>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div class="stat-box" style="border-color:#bbf7d0; background:#f0fdf4;">
+          <div class="stat-lbl good">Marcadores OK</div>
+          <div class="stat-val good" id="iniExamesOk">--</div>
+          <div class="stat-sub good">Dentro da referência</div>
+        </div>
+        <div class="stat-box" style="border-color:#fecaca; background:#fef2f2;">
+          <div class="stat-lbl bad">Atenção / Alterados</div>
+          <div class="stat-val bad" id="iniExamesAlt">--</div>
+          <div class="stat-sub bad" id="iniExamesAltNomes">--</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ABA 2: MEDIDAS -->
+  <section id="tab-medidas" class="tab-section">
+    <div class="card">
+      <div class="card-title">
+        <span>Mapa Corporal Frontal (1ª vs. Última)</span>
+        <span style="font-size:11px; color:var(--muted);">cm</span>
+      </div>
+      <div class="body-map-wrapper">
+        <div class="body-col" id="bodyLeftCol"></div>
+        <div style="display:flex; justify-content:center; align-items:center;">
+          <svg viewBox="0 0 200 450" width="140" height="335" xmlns="http://www.w3.org/2000/svg">
+            <path d="M100 16 C86 16 80 25 81 38 C79 39 79 45 82 47 C84 55 91 61 100 61 C109 61 116 55 118 47 C121 45 121 39 119 38 C120 25 114 16 100 16 Z" fill="#ffffff" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M84 32 C85 24 91 22 100 22 C109 22 115 24 116 32" fill="none" stroke="#0f172a" stroke-width="1.3"/>
+            <path d="M90 36 L94 36 M106 36 L110 36 M97 49 Q100 51 103 49" fill="none" stroke="#0f172a" stroke-width="1.3" stroke-linecap="round"/>
+            <path d="M89 59 L88 70 C79 75 63 76 53 82 C44 88 42 104 40 124 C36 146 31 168 27 190 L16 202 C14 205 17 208 21 205 L27 200 L24 222 C24 226 28 227 30 223 L33 211 L33 225 C33 228 37 228 38 224 L40 210 L42 221 C43 224 46 223 46 219 L45 196 C50 174 56 151 60 128 L64 112 C65 130 67 148 66 164 C64 182 61 200 62 222 C63 248 67 278 72 308 C74 320 71 334 71 348 C71 368 74 392 77 416 C75 423 68 429 68 433 C68 436 86 436 88 432 C89 427 88 420 88 414 C90 388 92 362 93 334 C95 304 97 276 98 250 L102 250 C103 276 105 304 107 334 C108 362 110 388 112 414 C112 420 111 427 112 432 C114 436 132 436 132 433 C132 429 125 423 123 416 C126 392 129 368 129 348 C129 334 126 320 128 308 C133 278 137 248 138 222 C139 200 136 182 134 164 C133 148 135 130 136 112 L140 128 C144 151 150 174 155 196 L154 219 C154 223 157 224 158 221 L160 210 L162 224 C163 228 167 228 167 225 L167 211 L170 223 C172 227 176 226 176 222 L173 200 L179 205 C183 208 186 205 184 202 L173 190 C169 168 164 146 160 124 C158 104 156 88 147 82 C137 76 121 75 112 70 L111 59" fill="#ffffff" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M88 70 L100 82 L112 70" fill="none" stroke="#0f172a" stroke-width="1.3"/>
+            <path d="M68 112 Q82 120 96 113 M104 113 Q118 120 132 112" fill="none" stroke="#0f172a" stroke-width="1.4" stroke-linecap="round"/>
+            <circle cx="81" cy="111" r="1.5" fill="#0f172a"/><circle cx="119" cy="111" r="1.5" fill="#0f172a"/>
+            <path d="M98 166 Q100 164 102 166" fill="none" stroke="#0f172a" stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M66 184 Q74 190 78 202 M134 184 Q126 190 122 202" fill="none" stroke="#0f172a" stroke-width="1.3" stroke-linecap="round"/>
+            <path d="M93 242 Q100 252 107 242" fill="none" stroke="#0f172a" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M77 322 Q83 332 90 322 M110 322 Q117 332 123 322" fill="none" stroke="#0f172a" stroke-width="1.3" stroke-linecap="round"/>
+            <line x1="4" y1="84" x2="52" y2="84" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="2,2"/><circle cx="52" cy="84" r="3.5" fill="#2563eb"/>
+            <line x1="4" y1="112" x2="76" y2="112" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="2,2"/><circle cx="76" cy="112" r="3.5" fill="#2563eb"/>
+            <line x1="4" y1="138" x2="46" y2="138" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="2,2"/><circle cx="46" cy="138" r="3.5" fill="#2563eb"/>
+            <line x1="4" y1="164" x2="84" y2="164" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="2,2"/><circle cx="84" cy="164" r="3.5" fill="#2563eb"/>
+            <line x1="4" y1="268" x2="80" y2="268" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="2,2"/><circle cx="80" cy="268" r="3.5" fill="#2563eb"/>
+            <line x1="4" y1="358" x2="81" y2="358" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="2,2"/><circle cx="81" cy="358" r="3.5" fill="#2563eb"/>
+            <line x1="122" y1="152" x2="196" y2="152" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="2,2"/><circle cx="122" cy="152" r="3.5" fill="#2563eb"/>
+            <line x1="154" y1="138" x2="196" y2="138" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="2,2"/><circle cx="154" cy="138" r="3.5" fill="#2563eb"/>
+            <line x1="118" y1="182" x2="196" y2="182" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="2,2"/><circle cx="118" cy="182" r="3.5" fill="#2563eb"/>
+            <line x1="132" y1="208" x2="196" y2="208" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="2,2"/><circle cx="132" cy="208" r="3.5" fill="#2563eb"/>
+            <line x1="120" y1="268" x2="196" y2="268" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="2,2"/><circle cx="120" cy="268" r="3.5" fill="#2563eb"/>
+            <line x1="119" y1="358" x2="196" y2="358" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="2,2"/><circle cx="119" cy="358" r="3.5" fill="#2563eb"/>
+          </svg>
+        </div>
+        <div class="body-col" id="bodyRightCol"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Fotos Antes & Depois (Corpo Inteiro)</span>
+        <button onclick="abrirSeletorFoto()" style="background:var(--primary); color:#fff; border:none; padding:6px 11px; border-radius:8px; font-size:11.5px; font-weight:700; cursor:pointer;">+ Nova Foto</button>
+      </div>
+      <div id="fotoDiasDiff" style="text-align:center; font-size:12px; font-weight:700; color:var(--primary); margin-bottom:8px;">
+        Toque em "+ Nova Foto" para enviar e enquadrar
+      </div>
+      <div class="photo-comp-grid">
+        <div class="photo-slot">
+          <div class="photo-badge antes">ANTES (MAIS ANTIGA)</div>
+          <div class="photo-frame" id="frameFotoAntes" onclick="abrirSeletorFoto()">
+            <div class="photo-empty-box"><div style="font-size:26px;">📷</div><div style="font-size:11px; font-weight:700; margin-top:4px;">Sem foto</div></div>
+          </div>
+          <div class="photo-footer"><select id="selFotoAntes" onchange="renderFotosComparativo()"></select></div>
+        </div>
+        <div class="photo-slot">
+          <div class="photo-badge depois">DEPOIS (MAIS RECENTE)</div>
+          <div class="photo-frame" id="frameFotoDepois" onclick="abrirSeletorFoto()">
+            <div class="photo-empty-box"><div style="font-size:26px;">📸</div><div style="font-size:11px; font-weight:700; margin-top:4px;">Sem foto</div></div>
+          </div>
+          <div class="photo-footer"><select id="selFotoDepois" onchange="renderFotosComparativo()"></select></div>
+        </div>
+      </div>
+      <input type="file" id="inputFotoCrop" accept="image/*" style="display:none;" onchange="carregarImagemNoCropper(this)">
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Bioimpedância (Antes / Depois)</span></div>
+      <div class="compare-selectors">
+        <select id="selBefore" onchange="renderComparativo()"></select>
+        <span style="font-size:11px; font-weight:700; color:var(--muted);">VS</span>
+        <select id="selAfter" onchange="renderComparativo()"></select>
+      </div>
+      <div id="compDiasBanner" style="text-align:center; font-weight:800; font-size:14px;">Em -- Dias</div>
+      <div class="before-after-bar"><div class="bar-before">ANTES</div><div class="bar-after">DEPOIS</div></div>
+      <div id="compTabela"></div>
+    </div>
+  </section>
+
+  <!-- ABA 3: MEDICAÇÃO -->
+  <section id="tab-medicacao" class="tab-section">
+    <div class="card">
+      <div class="card-title">
+        <span>Minhas Medicações & Controle de Doses</span>
+        <button onclick="document.getElementById('boxNovaMed').style.display='block'" style="background:var(--primary); color:#fff; border:none; padding:6px 11px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">+ Nova</button>
+      </div>
+
+      <div id="boxNovaMed" style="display:none; background:#f8fafc; padding:12px; border-radius:12px; border:1px solid var(--border); margin-bottom:12px;">
+        <div style="font-weight:700; font-size:12.5px; margin-bottom:6px;">Cadastrar Medicação / Suplemento</div>
+        <div class="form-grid">
+          <div><label style="margin-top:0;">Nome *</label><input type="text" id="medNome" placeholder="Ex: Vitamina D3"></div>
+          <div><label style="margin-top:0;">Dosagem</label><input type="text" id="medDose" placeholder="Ex: 5.000 UI"></div>
+        </div>
+        <div class="form-grid">
+          <div>
+            <label>Periodicidade</label>
+            <select id="medFreq">
+              <option value="1">Diária (1 dia)</option>
+              <option value="2">Dia sim, dia não (2 dias)</option>
+              <option value="3">A cada 3 dias (dia sim, 2 não)</option>
+              <option value="7">Semanal (7 dias)</option>
+              <option value="15">Quinzenal (15 dias)</option>
+              <option value="30">Mensal (30 dias)</option>
+            </select>
+          </div>
+          <div>
+            <label>Última Dose Tomada</label>
+            <input type="date" id="medDataIni">
+          </div>
+        </div>
+        <div class="form-grid" style="margin-top:10px;">
+          <button class="btn" style="background:#e2e8f0;" onclick="document.getElementById('boxNovaMed').style.display='none'">Cancelar</button>
+          <button class="btn btn-primary" style="margin-top:0;" onclick="salvarNovaMed()">Salvar</button>
+        </div>
+      </div>
+
+      <div id="listaMedicacoes"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Histórico Recente de Doses</span></div>
+      <div id="listaHistMedicacoes"></div>
+    </div>
+  </section>
+
+  <!-- ABA 4: EXAMES -->
+  <section id="tab-exames" class="tab-section">
+    <div class="card">
+      <div class="card-title">
+        <span>Perfil dos Últimos Resultados</span>
+        <select id="filtroStatusExame" onchange="renderPerfilExames()" style="width:auto; padding:6px 10px; font-size:12px;">
+          <option value="todos">Todos os Exames</option>
+          <option value="alterado">Apenas Alterados</option>
+          <option value="ok">Apenas OK</option>
+        </select>
+      </div>
+      <div id="listaPerfilExames"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Painéis Complementares</span></div>
+      <div class="panel-pills" id="painelPills"></div>
+      <div class="chart-box"><canvas id="chartPainelComplementar"></canvas></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Histórico por Exame</span></div>
+      <select id="selExameFiltro" onchange="renderExameDetalhe()"></select>
+      <div class="chart-box"><canvas id="chartExame"></canvas></div>
+      <div id="exameListaHistorico" style="margin-top:10px;"></div>
+    </div>
+  </section>
+
+  <!-- ABA 5: EVOLUÇÃO -->
+  <section id="tab-evolucao" class="tab-section">
+    <div class="card"><div class="card-title"><span>Evolução do Peso (Meta 80 kg)</span></div><div class="chart-box"><canvas id="chartPeso"></canvas></div></div>
+    <div class="card"><div class="card-title"><span>Gordura Corporal (%)</span></div><div class="chart-box"><canvas id="chartGordura"></canvas></div></div>
+    <div class="card"><div class="card-title"><span>Massa Muscular Esquelética (%)</span></div><div class="chart-box"><canvas id="chartMusculo"></canvas></div></div>
+  </section>
+
+  <!-- TELA DE LANÇAMENTO -->
+  <section id="tab-lancar" class="tab-section">
+    <div class="card">
+      <div class="card-title">
+        <span>Novo Registro</span>
+        <button onclick="mudarAba('inicio')" style="background:none; border:none; color:var(--muted); font-weight:700; cursor:pointer; font-size:14px;">✕ Fechar</button>
+      </div>
+      <select id="tipoLancamento" onchange="alternarFormLancamento()">
+        <option value="bio">1. Peso & Bioimpedância</option>
+        <option value="medidas">2. Medidas Corporais (12 pontos)</option>
+        <option value="exames">3. Exames de Sangue</option>
+      </select>
+
+      <div id="formBio">
+        <div class="form-grid">
+          <div><label>Data e Hora</label><input type="datetime-local" id="inBioData"></div>
+          <div><label>Peso (Kg) *</label><input type="number" step="0.01" id="inBioPeso"></div>
+          <div><label>Gordura (%)</label><input type="number" step="0.1" id="inBioGord"></div>
+          <div><label>Massa Musc. Esq. (%)</label><input type="number" step="0.1" id="inBioMuscEsq"></div>
+          <div><label>Gordura Visceral</label><input type="number" step="0.5" id="inBioVisc"></div>
+          <div><label>Metabolismo (kcal)</label><input type="number" step="1" id="inBioTmb"></div>
+        </div>
+        <button class="btn btn-primary" onclick="enviarBio()">Salvar Bioimpedância</button>
+      </div>
+
+      <div id="formMedidas" style="display:none;">
+        <label>Data da Medição</label><input type="date" id="inMedData">
+        <div class="form-grid">
+          <div><label>Ombro (cm)</label><input type="number" step="0.1" id="mOmbro"></div>
+          <div><label>Peito (cm)</label><input type="number" step="0.1" id="mPeito"></div>
+          <div><label>Cintura (cm)</label><input type="number" step="0.1" id="mCintura"></div>
+          <div><label>Abdômen Sup. (cm)</label><input type="number" step="0.1" id="mAbdSup"></div>
+          <div><label>Abdômen Inf. (cm)</label><input type="number" step="0.1" id="mAbdInf"></div>
+          <div><label>Quadril (cm)</label><input type="number" step="0.1" id="mQuadril"></div>
+          <div><label>Braço Esq. (cm)</label><input type="number" step="0.1" id="mBracoEsq"></div>
+          <div><label>Braço Dir. (cm)</label><input type="number" step="0.1" id="mBracoDir"></div>
+          <div><label>Coxa Esq. (cm)</label><input type="number" step="0.1" id="mCoxaEsq"></div>
+          <div><label>Coxa Dir. (cm)</label><input type="number" step="0.1" id="mCoxaDir"></div>
+          <div><label>Panturrilha Esq. (cm)</label><input type="number" step="0.1" id="mPantEsq"></div>
+          <div><label>Panturrilha Dir. (cm)</label><input type="number" step="0.1" id="mPantDir"></div>
+        </div>
+        <button class="btn btn-primary" onclick="enviarMedidas()">Salvar Medidas</button>
+      </div>
+
+      <div id="formExames" style="display:none;">
+        <div class="form-grid">
+          <div><label>Data da Coleta *</label><input type="date" id="inExData"></div>
+          <div><label>Laboratório</label><input type="text" id="inExLab" placeholder="Hosp. Evangélico"></div>
+        </div>
+        <div id="listaInputsExames" style="margin-top:8px;"></div>
+        <button class="btn btn-outline" onclick="adicionarLinhaExame()">+ Outro Exame</button>
+        <button class="btn btn-primary" onclick="enviarExames()">Salvar Exames</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- MODAL ENQUADRAMENTO -->
+<div id="cropModal">
+  <div class="crop-card">
+    <div style="font-weight:800; font-size:15px; text-align:center;">Enquadrar Foto Vertical (Corpo Inteiro)</div>
+    <p style="font-size:11px; color:var(--muted); text-align:center; margin-top:2px;">Ajuste o zoom para enquadrar da cabeça aos pés</p>
+    <div class="crop-viewport">
+      <canvas id="cropCanvas" width="220" height="310"></canvas>
+      <div class="crop-guide"></div>
+    </div>
+    <div class="form-grid">
+      <div><label style="margin-top:0;">Data da Foto</label><input type="date" id="cropData"></div>
+      <div>
+        <label style="margin-top:0;">Ângulo</label>
+        <select id="cropAngulo">
+          <option value="Frente">Frente</option>
+          <option value="Perfil">Perfil</option>
+          <option value="Costas">Costas</option>
+        </select>
+      </div>
+    </div>
+    <label style="margin-top:6px;">Zoom: <span id="lblZoom">1.00x</span></label>
+    <input type="range" id="cropZoom" min="0.4" max="2.5" step="0.05" value="1" oninput="desenharCrop()">
+    <div class="form-grid">
+      <div><label>Posição Horizontal</label><input type="range" id="cropX" min="-160" max="160" step="2" value="0" oninput="desenharCrop()"></div>
+      <div><label>Posição Vertical</label><input type="range" id="cropY" min="-160" max="160" step="2" value="0" oninput="desenharCrop()"></div>
+    </div>
+    <div class="form-grid" style="margin-top:12px;">
+      <button class="btn" style="background:#e2e8f0;" onclick="document.getElementById('cropModal').style.display='none'">Cancelar</button>
+      <button class="btn btn-primary" style="margin-top:0;" onclick="confirmarEnquadramento()">Salvar no Drive</button>
+    </div>
+  </div>
+</div>
+
+<nav class="bottom-nav">
+  <button class="nav-btn active" id="nav-inicio" onclick="mudarAba('inicio')"><span class="nav-icon">🏠</span><span>Início</span></button>
+  <button class="nav-btn" id="nav-medidas" onclick="mudarAba('medidas')"><span class="nav-icon">🧍</span><span>Medidas</span></button>
+  <button class="nav-btn" id="nav-medicacao" onclick="mudarAba('medicacao')"><span class="nav-icon">💊</span><span>Medicação</span></button>
+  <button class="nav-btn" id="nav-exames" onclick="mudarAba('exames')"><span class="nav-icon">🩸</span><span>Exames</span></button>
+  <button class="nav-btn" id="nav-evolucao" onclick="mudarAba('evolucao')"><span class="nav-icon">📈</span><span>Evolução</span></button>
+</nav>
+
+<datalist id="examesSugestoes"></datalist>
+
+<script>
+  // COLE AQUI A URL /exec DA SUA IMPLANTAÇÃO DO APPS SCRIPT:
+  const API_URL = 'COLE_AQUI_A_SUA_URL_EXEC';
+
+  let DB = { bio: [], medidas: [], exames: [], fotos: [], medicacoes: [], histMedicacoes: [], metaPeso: 80 };
+  let charts = {};
+  let painelAtivo = 0;
+  let cropImgObj = null;
+
+  const MAPA_MEDIDAS = [
+    { key: "Ombro", label: "Ombro", dir: "up", side: "left" },
+    { key: "Peito", label: "Peito", dir: "down", side: "left" },
+    { key: "Braco_Esq", label: "Braço Esq.", dir: "up", side: "left" },
+    { key: "Abdomen_Sup", label: "Abdômen Sup.", dir: "down", side: "left" },
+    { key: "Coxa_Esq", label: "Coxa Esq.", dir: "down", side: "left" },
+    { key: "Panturrilha_Esq", label: "Panturrilha Esq.", dir: "down", side: "left" },
+    { key: "Cintura", label: "Cintura", dir: "down", side: "right" },
+    { key: "Braco_Dir", label: "Braço Dir.", dir: "up", side: "right" },
+    { key: "Abdomen_Inf", label: "Abdômen Inf.", dir: "down", side: "right" },
+    { key: "Quadril", label: "Quadril", dir: "down", side: "right" },
+    { key: "Coxa_Dir", label: "Coxa Dir.", dir: "down", side: "right" },
+    { key: "Panturrilha_Dir", label: "Panturrilha Dir.", dir: "down", side: "right" }
+  ];
+
+  const PAINEIS_COMPLEMENTARES = [
+    { titulo: "Lipidograma", exames: ["Colesterol Total", "Colesterol LDL", "Colesterol HDL", "Triglicerídeos"], cores: ["#2563eb", "#dc2626", "#16a34a", "#f59e0b"] },
+    { titulo: "Glicemia", exames: ["Glicose em Jejum", "Hemoglobina Glicada (HbA1c)", "Insulina Basal"], cores: ["#2563eb", "#16a34a", "#9333ea"] },
+    { titulo: "Hormonal", exames: ["Testosterona Total", "SHBG", "LH", "FSH"], cores: ["#2563eb", "#f59e0b", "#16a34a", "#6366f1"] },
+    { titulo: "Renal & Treino", exames: ["Creatinina", "Ureia", "CPK (Creatinofosfoquinase)", "Ácido Úrico"], cores: ["#2563eb", "#0ea5e9", "#dc2626", "#f59e0b"] },
+    { titulo: "Hepático", exames: ["TGO (AST)", "TGP (ALT)", "Gama GT"], cores: ["#dc2626", "#f59e0b", "#16a34a"] },
+    { titulo: "Vitaminas", exames: ["Vitamina D (25-OH)", "Vitamina B12", "Ferritina"], cores: ["#f59e0b", "#2563eb", "#9333ea"] }
+  ];
+
+  window.onload = () => {
+    const hoje = new Date().toISOString().slice(0, 10);
+    const agora = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    document.getElementById("inBioData").value = agora;
+    document.getElementById("inMedData").value = hoje;
+    document.getElementById("inExData").value = hoje;
+    document.getElementById("medDataIni").value = hoje;
+    document.getElementById("cropData").value = hoje;
+    carregarDados();
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  };
+
+  function toast(msg) {
+    const t = document.getElementById("toast");
+    t.innerText = msg;
+    t.style.display = "block";
+    setTimeout(() => t.style.display = "none", 3000);
+  }
+
+  async function apiPost(action, payload) {
+    const resp = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action, payload })
+    });
+    return await resp.json();
+  }
+
+  async function carregarDados() {
+    try {
+      const resp = await fetch(`${API_URL}?action=saude_dados`);
+      const res = await resp.json();
+      if (res && res.ok) {
+        DB = res.data;
+        inicializarUI();
+      } else {
+        toast("Erro ao ler planilha");
+      }
+    } catch (e) {
+      toast("Verifique a URL /exec ou conexão");
+    }
+  }
+
+  function mudarAba(aba) {
+    document.querySelectorAll(".tab-section").forEach(s => s.classList.remove("active"));
+    document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+    document.getElementById("tab-" + aba).classList.add("active");
+    const nav = document.getElementById("nav-" + aba);
+    if (nav) nav.classList.add("active");
+    if (aba === "lancar" && document.getElementById("listaInputsExames").children.length === 0) adicionarLinhaExame();
+  }
+
+  function alternarFormLancamento() {
+    const tipo = document.getElementById("tipoLancamento").value;
+    document.getElementById("formBio").style.display = tipo === "bio" ? "block" : "none";
+    document.getElementById("formMedidas").style.display = tipo === "medidas" ? "block" : "none";
+    document.getElementById("formExames").style.display = tipo === "exames" ? "block" : "none";
+  }
+
+  function formatarDataBr(isoStr) {
+    if (!isoStr) return "";
+    const p = isoStr.split(" ")[0].split("-");
+    return `${p[2]}/${p[1]}/${p[0]}`;
+  }
+
+  function somarDias(dataIso, dias) {
+    const d = new Date(dataIso + "T12:00:00");
+    d.setDate(d.getDate() + parseInt(dias || 1));
+    return d.toISOString().slice(0, 10);
+  }
+
+  function descreverPeriodicidade(dias) {
+    const n = parseInt(dias);
+    if (n === 1) return "Diária (todo dia)";
+    if (n === 2) return "A cada 2 dias (dia sim, dia não)";
+    if (n === 3) return "A cada 3 dias (dia sim, 2 não)";
+    if (n === 7) return "Semanal (7 dias)";
+    if (n === 15) return "Quinzenal (15 dias)";
+    if (n === 30) return "Mensal (30 dias)";
+    return `A cada ${n} dias`;
+  }
+
+  function inicializarUI() {
+    renderResumoInicio();
+    renderMapaCorporal();
+    popularSeletoresFotos();
+    renderComparativo();
+    renderMedicacoes();
+    renderExames();
+    renderGraficosEvolucao();
+  }
+
+  function renderResumoInicio() {
+    if (DB.bio.length > 0) {
+      const ini = DB.bio[0];
+      const ult = DB.bio[DB.bio.length - 1];
+      const pIni = parseFloat(ini.Peso_Kg), pUlt = parseFloat(ult.Peso_Kg);
+      const diffP = +(pUlt - pIni).toFixed(2);
+      document.getElementById("headerSub").innerText = `Peso atual: ${pUlt} kg • Meta: 80,0 kg`;
+      document.getElementById("iniPesoAtual").innerText = `${pUlt} kg`;
+      document.getElementById("iniPesoSub").innerText = `Início: ${pIni} kg (${diffP > 0 ? '+' : ''}${diffP} kg)`;
+      document.getElementById("badgePesoTotal").innerText = `${diffP > 0 ? '+' : ''}${diffP} kg no total`;
+      const pctMeta = Math.max(0, Math.min(100, ((pIni - pUlt) / (pIni - DB.metaPeso)) * 100));
+      document.getElementById("iniPesoBar").style.width = pctMeta + "%";
+
+      document.getElementById("iniGordAtual").innerText = ult.Gordura_Pct ? `${ult.Gordura_Pct}%` : "--";
+      document.getElementById("iniGordSub").innerText = (ini.Gordura_Pct && ult.Gordura_Pct) ? `${(ult.Gordura_Pct - ini.Gordura_Pct).toFixed(1)}% vs início` : "";
+
+      document.getElementById("iniMuscAtual").innerText = ult.Musculo_Esq_Pct ? `${ult.Musculo_Esq_Pct}%` : "--";
+      document.getElementById("iniMuscSub").innerText = (ini.Musculo_Esq_Pct && ult.Musculo_Esq_Pct) ? `${(ult.Musculo_Esq_Pct - ini.Musculo_Esq_Pct).toFixed(1)}% vs início` : "";
+    }
+
+    const cinturas = DB.medidas.filter(m => m.Cintura !== "");
+    if (cinturas.length > 0) {
+      const cIni = parseFloat(cinturas[0].Cintura), cUlt = parseFloat(cinturas[cinturas.length - 1].Cintura);
+      const dC = +(cUlt - cIni).toFixed(1);
+      document.getElementById("iniCinturaAtual").innerText = `${cUlt.toFixed(1)} cm`;
+      document.getElementById("iniCinturaSub").innerText = `Início: ${cIni.toFixed(1)} cm (${dC > 0 ? '+' : ''}${dC} cm)`;
+    }
+
+    const ultimosPorExame = obterPerfilUltimosExames();
+    const okCount = ultimosPorExame.filter(e => e.ok).length;
+    const altList = ultimosPorExame.filter(e => !e.ok);
+    document.getElementById("iniExamesOk").innerText = okCount;
+    document.getElementById("iniExamesAlt").innerText = altList.length;
+    document.getElementById("iniExamesAltNomes").innerText = altList.length > 0 ? altList.map(e => e.Exame).slice(0, 3).join(", ") : "Tudo dentro da referência";
+  }
+
+  function renderMapaCorporal() {
+    const buildCard = (m, side) => {
+      const validos = DB.medidas.filter(r => r[m.key] !== "");
+      if (validos.length === 0) return `<div class="body-tag ${side}"><div class="bt-name">${m.label}</div><div class="bt-main">--</div><div class="bt-sub">Sem registro</div></div>`;
+      const ini = parseFloat(validos[0][m.key]);
+      const fim = parseFloat(validos[validos.length - 1][m.key]);
+      const diff = +(fim - ini).toFixed(1);
+      const bom = m.dir === "down" ? diff < 0 : diff > 0;
+      const cls = diff === 0 ? "neutral" : (bom ? "good" : "bad");
+      return `
+        <div class="body-tag ${side}">
+          <div class="bt-name">${m.label}</div>
+          <div class="bt-main">${fim.toFixed(1)} cm <span class="${cls}" style="font-size:10.5px;">(${diff > 0 ? '+' : ''}${diff})</span></div>
+          <div class="bt-sub">1ª: ${ini.toFixed(1)} cm</div>
+        </div>`;
+    };
+    document.getElementById("bodyLeftCol").innerHTML = MAPA_MEDIDAS.filter(m => m.side === "left").map(m => buildCard(m, "left")).join("");
+    document.getElementById("bodyRightCol").innerHTML = MAPA_MEDIDAS.filter(m => m.side === "right").map(m => buildCard(m, "right")).join("");
+
+    const selB = document.getElementById("selBefore");
+    const selA = document.getElementById("selAfter");
+    selB.innerHTML = ""; selA.innerHTML = "";
+    DB.bio.forEach((item, idx) => {
+      const lbl = `${formatarDataBr(item.Data_Hora)} (${item.Peso_Kg}kg)`;
+      selB.add(new Option(lbl, idx));
+      selA.add(new Option(lbl, idx));
+    });
+    if (DB.bio.length > 1) { selB.value = 0; selA.value = DB.bio.length - 1; }
+  }
+
+  function renderComparativo() {
+    if (DB.bio.length === 0) return;
+    const b = DB.bio[document.getElementById("selBefore").value || 0];
+    const a = DB.bio[document.getElementById("selAfter").value || 0];
+    const dias = Math.round(Math.abs((new Date(a.Data_Hora.split(" ")[0]) - new Date(b.Data_Hora.split(" ")[0])) / 86400000));
+    document.getElementById("compDiasBanner").innerText = `Em ${dias} Dias`;
+
+    const linhas = [
+      { label: "Peso (Kg)", k: "Peso_Kg", dec: 2, menor: true },
+      { label: "IMC", k: "IMC", dec: 1, menor: true },
+      { label: "Gordura (%)", k: "Gordura_Pct", dec: 1, menor: true },
+      { label: "Massa musc. esq. (%)", k: "Musculo_Esq_Pct", dec: 1, menor: false },
+      { label: "Gordura visceral", k: "Gordura_Visceral", dec: 1, menor: true },
+      { label: "Metabolismo (kcal)", k: "Metabolismo_Kcal", dec: 0, menor: false }
+    ];
+
+    document.getElementById("compTabela").innerHTML = linhas.map(l => {
+      const v1 = parseFloat(b[l.k]), v2 = parseFloat(a[l.k]);
+      const d = (!isNaN(v1) && !isNaN(v2)) ? +(v2 - v1).toFixed(l.dec) : null;
+      const cls = d === null || d === 0 ? "neutral" : ((l.menor ? d < 0 : d > 0) ? "good" : "bad");
+      return `
+        <div class="comp-row">
+          <div style="font-weight:700;">${b[l.k] || "--"}</div>
+          <div><div style="font-size:11px; color:var(--muted);">${l.label}</div><div class="${cls}" style="font-size:11px; font-weight:700;">${d !== null ? (d > 0 ? '+' : '') + d.toFixed(l.dec) : '--'}</div></div>
+          <div style="font-weight:700;">${a[l.k] || "--"}</div>
+        </div>`;
+    }).join("");
+  }
+
+  function popularSeletoresFotos() {
+    const selFA = document.getElementById("selFotoAntes");
+    const selFD = document.getElementById("selFotoDepois");
+    selFA.innerHTML = ""; selFD.innerHTML = "";
+    (DB.fotos || []).forEach((f, i) => {
+      const lbl = `${formatarDataBr(f.Data)} (${f.Angulo})`;
+      selFA.add(new Option(lbl, i));
+      selFD.add(new Option(lbl, i));
+    });
+    if (DB.fotos && DB.fotos.length > 0) {
+      selFA.value = 0;
+      selFD.value = DB.fotos.length - 1;
+      renderFotosComparativo();
+    }
+  }
+
+  function renderFotosComparativo() {
+    if (!DB.fotos || DB.fotos.length === 0) return;
+    const fA = DB.fotos[document.getElementById("selFotoAntes").value || 0];
+    const fD = DB.fotos[document.getElementById("selFotoDepois").value || 0];
+    const dias = Math.round((new Date(fD.Data) - new Date(fA.Data)) / 86400000);
+    document.getElementById("fotoDiasDiff").innerText = `Intervalo entre as fotos: ${dias} dias`;
+    document.getElementById("frameFotoAntes").innerHTML = `<img src="${fA.URL_Imagem}" alt="Antes">`;
+    document.getElementById("frameFotoDepois").innerHTML = `<img src="${fD.URL_Imagem}" alt="Depois">`;
+  }
+
+  function abrirSeletorFoto() { document.getElementById("inputFotoCrop").click(); }
+
+  function carregarImagemNoCropper(input) {
+    if (!input.files || !input.files[0]) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      cropImgObj = new Image();
+      cropImgObj.onload = () => {
+        document.getElementById("cropZoom").value = 1;
+        document.getElementById("cropX").value = 0;
+        document.getElementById("cropY").value = 0;
+        document.getElementById("cropModal").style.display = "flex";
+        desenharCrop();
+      };
+      cropImgObj.src = e.target.result;
+    };
+    reader.readAsDataURL(input.files[0]);
+  }
+
+  function desenharCrop() {
+    if (!cropImgObj) return;
+    const canvas = document.getElementById("cropCanvas");
+    const ctx = canvas.getContext("2d");
+    const zoom = parseFloat(document.getElementById("cropZoom").value);
+    const offX = parseFloat(document.getElementById("cropX").value);
+    const offY = parseFloat(document.getElementById("cropY").value);
+    document.getElementById("lblZoom").innerText = zoom.toFixed(2) + "x";
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const baseScale = Math.min(canvas.width / cropImgObj.width, canvas.height / cropImgObj.height);
+    const w = cropImgObj.width * baseScale * zoom;
+    const h = cropImgObj.height * baseScale * zoom;
+    ctx.drawImage(cropImgObj, (canvas.width - w) / 2 + offX, (canvas.height - h) / 2 + offY, w, h);
+  }
+
+  async function confirmarEnquadramento() {
+    const srcCanvas = document.getElementById("cropCanvas");
+    const outCanvas = document.createElement("canvas");
+    outCanvas.width = 660; outCanvas.height = 930;
+    outCanvas.getContext("2d").drawImage(srcCanvas, 0, 0, outCanvas.width, outCanvas.height);
+
+    const base64Data = outCanvas.toDataURL("image/jpeg", 0.90);
+    const dataFoto = document.getElementById("cropData").value;
+    const angulo = document.getElementById("cropAngulo").value;
+    document.getElementById("cropModal").style.display = "none";
+    toast("Salvando foto vertical em APP_SAUDE...");
+
+    try {
+      await apiPost("saude_foto", { dataFoto, angulo, base64Data, observacao: "" });
+      toast("Foto salva!");
+      carregarDados();
+    } catch (e) { toast("Erro ao salvar foto"); }
+  }
+
+  function renderMedicacoes() {
+    const hojeIso = new Date().toISOString().slice(0, 10);
+    const meds = DB.medicacoes || [];
+    let atrasadas = 0;
+
+    document.getElementById("listaMedicacoes").innerHTML = meds.length === 0
+      ? `<p style="font-size:12.5px; color:var(--muted);">Nenhuma medicação cadastrada. Clique em <b>"+ Nova"</b> acima.</p>`
+      : meds.map(m => {
+          const prox = m.Ultima_Dose ? somarDias(m.Ultima_Dose, m.Periodicidade_Dias) : hojeIso;
+          const isLate = prox < hojeIso;
+          if (isLate) atrasadas++;
+          const badge = isLate
+            ? `<span class="pill pill-bad">⚠️ Atrasado (era ${formatarDataBr(prox)})</span>`
+            : `<span class="pill pill-good">✓ Em dia (próx. ${formatarDataBr(prox)})</span>`;
+          return `
+            <div class="med-card ${isLate ? 'late' : 'ok'}">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
+                <div>
+                  <div style="font-weight:800; font-size:14px;">${m.Nome} <span style="font-weight:500; color:var(--muted);">(${m.Dosagem})</span></div>
+                  <div style="font-size:11px; color:var(--muted); margin-top:2px;">${descreverPeriodicidade(m.Periodicidade_Dias)} • Última: <b>${m.Ultima_Dose ? formatarDataBr(m.Ultima_Dose) : 'Nunca'}</b></div>
+                </div>
+                ${badge}
+              </div>
+              <div class="med-actions">
+                <button class="btn btn-green" onclick="tomarHoje('${m.ID}')">✓ Registrar Hoje</button>
+                <input type="date" value="${hojeIso}" onchange="tomarData('${m.ID}', this.value)">
+              </div>
+            </div>`;
+        }).join("");
+
+    document.getElementById("resumoMedsInicio").innerHTML = meds.length === 0
+      ? `<div style="font-size:12px; color:var(--muted);">Nenhuma medicação cadastrada ainda.</div>`
+      : (atrasadas > 0
+          ? `<div class="stat-box" style="border-color:#fecaca; background:#fef2f2;"><div class="stat-val bad" style="font-size:15px;">⚠️ ${atrasadas} medicação(ões) atrasada(s)</div><div class="stat-sub">Toque em Gerenciar para registrar.</div></div>`
+          : `<div class="stat-box" style="border-color:#bbf7d0; background:#f0fdf4;"><div class="stat-val good" style="font-size:15px;">✓ Todas as medicações em dia!</div><div class="stat-sub">${meds.length} medicação(ões) ativa(s)</div></div>`);
+
+    document.getElementById("listaHistMedicacoes").innerHTML = (DB.histMedicacoes || []).slice(0, 15).map(h => `
+      <div class="exam-row">
+        <div style="font-size:12.5px; font-weight:700;">${h.Nome} <span style="font-weight:400; color:var(--muted);">(${h.Dosagem})</span></div>
+        <span class="pill pill-good">${formatarDataBr(h.Data_Tomada)}</span>
+      </div>`).join("") || `<div style="font-size:12px; color:var(--muted);">Sem registros ainda.</div>`;
+  }
+
+  async function salvarNovaMed() {
+    const nome = document.getElementById("medNome").value.trim();
+    const dosagem = document.getElementById("medDose").value.trim();
+    const freqDias = document.getElementById("medFreq").value;
+    const dataInicial = document.getElementById("medDataIni").value;
+    if (!nome) return toast("Informe o nome da medicação");
+    toast("Salvando medicação...");
+    await apiPost("saude_med_nova", { nome, dosagem, freqDias, dataInicial });
+    document.getElementById("boxNovaMed").style.display = "none";
+    document.getElementById("medNome").value = "";
+    carregarDados();
+  }
+
+  function tomarHoje(medId) { tomarData(medId, new Date().toISOString().slice(0, 10)); }
+
+  async function tomarData(medId, dataTomada) {
+    if (!dataTomada) return;
+    toast("Registrando dose...");
+    await apiPost("saude_med_dose", { medId, dataTomada });
+    toast("Dose registrada!");
+    carregarDados();
+  }
+
+  function obterPerfilUltimosExames() {
+    const mapa = {};
+    DB.exames.forEach(e => {
+      if (!mapa[e.Exame] || e.Data >= mapa[e.Exame].Data) {
+        const val = parseFloat(String(e.Resultado).replace(",", "."));
+        const min = parseFloat(String(e.Ref_Min).replace(",", "."));
+        const max = parseFloat(String(e.Ref_Max).replace(",", "."));
+        let ok = true;
+        if (!isNaN(val) && ((!isNaN(min) && val < min) || (!isNaN(max) && val > max))) ok = false;
+        mapa[e.Exame] = { ...e, ok };
+      }
+    });
+    return Object.values(mapa).sort((a, b) => Number(a.ok) - Number(b.ok));
+  }
+
+  function renderExames() {
+    renderPerfilExames();
+    document.getElementById("painelPills").innerHTML = PAINEIS_COMPLEMENTARES.map((p, i) =>
+      `<button class="panel-pill ${i === painelAtivo ? 'active' : ''}" onclick="painelAtivo=${i};renderExames()">${p.titulo}</button>`
+    ).join("");
+    renderPainelComplementar();
+
+    const sel = document.getElementById("selExameFiltro");
+    const datalist = document.getElementById("examesSugestoes");
+    sel.innerHTML = ""; datalist.innerHTML = "";
+    [...new Set(DB.exames.map(e => e.Exame))].sort().forEach(nome => {
+      sel.add(new Option(nome, nome));
+      const opt = document.createElement("option"); opt.value = nome; datalist.appendChild(opt);
+    });
+    renderExameDetalhe();
+  }
+
+  function renderPerfilExames() {
+    const filtro = document.getElementById("filtroStatusExame").value;
+    const lista = obterPerfilUltimosExames().filter(e => filtro === "todos" ? true : (filtro === "ok" ? e.ok : !e.ok));
+    document.getElementById("listaPerfilExames").innerHTML = lista.map(e => `
+      <div class="exam-row">
+        <div>
+          <div style="font-weight:700; font-size:13px;">${e.Exame}</div>
+          <div style="font-size:10px; color:var(--muted);">Ref: ${e.Ref_Min || "0"} a ${e.Ref_Max || "-"} ${e.Unidade} • ${formatarDataBr(e.Data)}</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-weight:800; font-size:14px;">${e.Resultado} <span style="font-size:10px; font-weight:500;">${e.Unidade}</span></div>
+          <span class="pill ${e.ok ? 'pill-good' : 'pill-bad'}">${e.ok ? 'OK' : 'Alterado'}</span>
+        </div>
+      </div>`).join("");
+  }
+
+  function renderPainelComplementar() {
+    const p = PAINEIS_COMPLEMENTARES[painelAtivo];
+    const datas = [...new Set(DB.exames.filter(e => p.exames.includes(e.Exame)).map(e => e.Data))].sort();
+    const datasets = p.exames.map((nomeEx, i) => {
+      const m = {};
+      DB.exames.filter(e => e.Exame === nomeEx).forEach(e => m[e.Data] = parseFloat(String(e.Resultado).replace(",", ".")));
+      return { label: nomeEx, data: datas.map(d => m[d] ?? null), borderColor: p.cores[i], backgroundColor: p.cores[i], borderWidth: 2, tension: 0.3, spanGaps: true };
+    });
+    if (charts["chartPainelComplementar"]) charts["chartPainelComplementar"].destroy();
+    charts["chartPainelComplementar"] = new Chart(document.getElementById("chartPainelComplementar"), {
+      type: "line", data: { labels: datas.map(d => formatarDataBr(d)), datasets },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 10 } } } } }
+    });
+  }
+
+  function renderExameDetalhe() {
+    const nome = document.getElementById("selExameFiltro").value;
+    const lista = DB.exames.filter(e => e.Exame === nome);
+    if (charts["chartExame"]) charts["chartExame"].destroy();
+    charts["chartExame"] = new Chart(document.getElementById("chartExame"), {
+      type: "line",
+      data: { labels: lista.map(e => formatarDataBr(e.Data)), datasets: [{ data: lista.map(e => parseFloat(String(e.Resultado).replace(",", ".")) || null), borderColor: "#2563eb", borderWidth: 2.5, tension: 0.3 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    });
+    document.getElementById("exameListaHistorico").innerHTML = [...lista].reverse().map(e => `
+      <div class="exam-row">
+        <div style="font-size:12px; font-weight:700;">${formatarDataBr(e.Data)} <span style="font-weight:400; color:var(--muted);">(${e.Laboratorio_Obs})</span></div>
+        <div style="font-weight:800;">${e.Resultado} ${e.Unidade}</div>
+      </div>`).join("");
+  }
+
+  function renderGraficosEvolucao() {
+    if (DB.bio.length === 0) return;
+    const labels = DB.bio.map(r => formatarDataBr(r.Data_Hora).slice(0, 5));
+    const mkChart = (id, data, color, meta = null) => {
+      if (charts[id]) charts[id].destroy();
+      const ds = [{ data, borderColor: color, borderWidth: 2.5, tension: 0.3, spanGaps: true }];
+      if (meta) ds.push({ data: labels.map(() => meta), borderColor: "#16a34a", borderDash: [5, 5], borderWidth: 1.5, pointRadius: 0 });
+      charts[id] = new Chart(document.getElementById(id), { type: "line", data: { labels, datasets: ds }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+    };
+    mkChart("chartPeso", DB.bio.map(r => parseFloat(r.Peso_Kg) || null), "#2563eb", DB.metaPeso);
+    mkChart("chartGordura", DB.bio.map(r => parseFloat(r.Gordura_Pct) || null), "#f59e0b");
+    mkChart("chartMusculo", DB.bio.map(r => parseFloat(r.Musculo_Esq_Pct) || null), "#16a34a");
+  }
+
+  function adicionarLinhaExame() {
+    const div = document.createElement("div");
+    div.className = "exam-batch-row";
+    div.style = "background:#f8fafc; padding:10px; border-radius:10px; border:1px solid var(--border); margin-bottom:8px;";
+    div.innerHTML = `
+      <div class="form-grid">
+        <div><label style="margin-top:0;">Exame *</label><input type="text" list="examesSugestoes" class="ex-nome"></div>
+        <div><label style="margin-top:0;">Categoria</label><select class="ex-cat"><option>Lipidograma</option><option>Glicemia / Metabólico</option><option>Hormonal</option><option>Renal & Muscular</option><option>Hepático</option><option>Vitaminas & Minerais</option></select></div>
+        <div><label>Resultado *</label><input type="text" class="ex-res"></div>
+        <div><label>Unidade</label><input type="text" class="ex-uni"></div>
+        <div><label>Ref. Mín</label><input type="text" class="ex-min"></div>
+        <div><label>Ref. Máx</label><input type="text" class="ex-max"></div>
+      </div>`;
+    document.getElementById("listaInputsExames").appendChild(div);
+  }
+
+  async function enviarBio() {
+    const reg = {
+      Data_Hora: document.getElementById("inBioData").value,
+      Peso_Kg: document.getElementById("inBioPeso").value,
+      Gordura_Pct: document.getElementById("inBioGord").value,
+      Musculo_Esq_Pct: document.getElementById("inBioMuscEsq").value,
+      Gordura_Visceral: document.getElementById("inBioVisc").value,
+      Metabolismo_Kcal: document.getElementById("inBioTmb").value
+    };
+    if (!reg.Peso_Kg) return toast("Informe o Peso!");
+    toast("Salvando...");
+    await apiPost("saude_bio", reg);
+    toast("Salvo!"); carregarDados(); mudarAba("inicio");
+  }
+
+  async function enviarMedidas() {
+    const reg = {
+      Data: document.getElementById("inMedData").value,
+      Ombro: document.getElementById("mOmbro").value, Peito: document.getElementById("mPeito").value, Cintura: document.getElementById("mCintura").value,
+      Abdomen_Sup: document.getElementById("mAbdSup").value, Abdomen_Inf: document.getElementById("mAbdInf").value, Quadril: document.getElementById("mQuadril").value,
+      Braco_Esq: document.getElementById("mBracoEsq").value, Braco_Dir: document.getElementById("mBracoDir").value,
+      Coxa_Esq: document.getElementById("mCoxaEsq").value, Coxa_Dir: document.getElementById("mCoxaDir").value,
+      Panturrilha_Esq: document.getElementById("mPantEsq").value, Panturrilha_Dir: document.getElementById("mPantDir").value
+    };
+    toast("Salvando...");
+    await apiPost("saude_medidas", reg);
+    toast("Salvo!"); carregarDados(); mudarAba("medidas");
+  }
+
+  async function enviarExames() {
+    const dataExame = document.getElementById("inExData").value;
+    const laboratorio = document.getElementById("inExLab").value;
+    const listaExames = [];
+    document.querySelectorAll(".exam-batch-row").forEach(c => {
+      const exame = c.querySelector(".ex-nome").value.trim();
+      const resultado = c.querySelector(".ex-res").value.trim();
+      if (exame && resultado) {
+        listaExames.push({
+          exame, categoria: c.querySelector(".ex-cat").value, resultado,
+          unidade: c.querySelector(".ex-uni").value.trim(),
+          refMin: c.querySelector(".ex-min").value.trim(),
+          refMax: c.querySelector(".ex-max").value.trim()
+        });
+      }
+    });
+    if (!dataExame || listaExames.length === 0) return toast("Preencha os dados!");
+    toast("Salvando...");
+    await apiPost("saude_exames", { dataExame, laboratorio, listaExames });
+    toast("Exames salvos!"); document.getElementById("listaInputsExames").innerHTML = "";
+    carregarDados(); mudarAba("exames");
+  }
+</script>
+</body>
+</html>
