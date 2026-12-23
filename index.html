@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+html_final = r'''<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
@@ -50,7 +50,6 @@
       background: var(--primary-light); color: var(--primary); font-weight: 800; font-size: 16px;
       display: flex; align-items: center; justify-content: center; border: 2px solid var(--primary);
     }
-    .avatar-wrap img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
     .user-title { font-weight: 800; font-size: 16px; }
     .user-sub { font-size: 11.5px; color: var(--muted); }
 
@@ -529,7 +528,7 @@
 <datalist id="examesSugestoes"></datalist>
 
 <script>
-  const API_URL = 'https://script.google.com/macros/s/AKfycby46szG52f5U6QUGUilkQj8ptK1jJbamKHfATzlXV4kWZUshIUXur2CtEksd36tZuqg2w/exec';
+  const API_URL = 'https://script.google.com/macros/s/AKfycbygz3MZuIInov3kR4kQr7SECY8eZxpNB6tE7NoyMM9IHPUUUUaLkLTfI4PoDDKn7fFW/exec';
 
   let DB = { bio: [], medidas: [], exames: [], fotos: [], medicacoes: [], histMedicacoes: [], metaPeso: 80 };
   let charts = {};
@@ -582,15 +581,7 @@
     setTimeout(() => t.style.display = "none", 3200);
   }
 
-  function urlValida_() {
-    return typeof API_URL === 'string' && API_URL.startsWith('https://script.google.com/macros/s/') && API_URL.endsWith('/exec');
-  }
-
   async function apiPost(action, payload) {
-    if (!urlValida_()) {
-      toast("Verifique a URL /exec do Monitor de Saúde");
-      return { ok: false };
-    }
     const resp = await fetch(API_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -600,11 +591,6 @@
   }
 
   async function carregarDados() {
-    if (!urlValida_()) {
-      document.getElementById("headerSub").innerText = "Configure a URL /exec no index.html";
-      toast("Verifique a URL /exec no index.html");
-      return;
-    }
     try {
       const resp = await fetch(`${API_URL}?action=saude_dados`);
       const res = await resp.json();
@@ -613,11 +599,11 @@
         inicializarUI();
       } else {
         document.getElementById("headerSub").innerText = "API sem dados de saúde";
-        toast(res && res.error ? res.error : "Verifique a URL /exec");
+        toast(res && res.error ? res.error : "Erro ao ler planilha");
       }
     } catch (e) {
       document.getElementById("headerSub").innerText = "Falha ao conectar na API";
-      toast("Verifique a URL /exec ou conexão");
+      toast("Verifique a conexão ou URL /exec");
     }
   }
 
@@ -1074,3 +1060,9 @@
 </script>
 </body>
 </html>
+'''
+
+with open("index.html", "w", encoding="utf-8") as f:
+    f.write(html_final)
+
+print("index.html gerado com sucesso!")
