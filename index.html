@@ -1,4 +1,4 @@
-html_final = r'''<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
@@ -559,6 +559,11 @@ html_final = r'''<!DOCTYPE html>
     { titulo: "Vitaminas", exames: ["Vitamina D (25-OH)", "Vitamina B12", "Ferritina"], cores: ["#f59e0b", "#2563eb", "#9333ea"] }
   ];
 
+  function toNum(v) {
+    if (v === null || v === undefined || v === "") return NaN;
+    return parseFloat(String(v).replace(",", "."));
+  }
+
   window.onload = () => {
     const hoje = new Date().toISOString().slice(0, 10);
     const agora = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -660,28 +665,34 @@ html_final = r'''<!DOCTYPE html>
     if (DB.bio.length > 0) {
       const ini = DB.bio[0];
       const ult = DB.bio[DB.bio.length - 1];
-      const pIni = parseFloat(ini.Peso_Kg), pUlt = parseFloat(ult.Peso_Kg);
-      const diffP = +(pUlt - pIni).toFixed(2);
-      document.getElementById("headerSub").innerText = `Peso atual: ${pUlt} kg • Meta: 80,0 kg`;
-      document.getElementById("iniPesoAtual").innerText = `${pUlt} kg`;
-      document.getElementById("iniPesoSub").innerText = `Início: ${pIni} kg (${diffP > 0 ? '+' : ''}${diffP} kg)`;
-      document.getElementById("badgePesoTotal").innerText = `${diffP > 0 ? '+' : ''}${diffP} kg no total`;
-      const pctMeta = Math.max(0, Math.min(100, ((pIni - pUlt) / (pIni - DB.metaPeso)) * 100));
-      document.getElementById("iniPesoBar").style.width = pctMeta + "%";
+      const pIni = toNum(ini.Peso_Kg), pUlt = toNum(ult.Peso_Kg);
+      if (!isNaN(pIni) && !isNaN(pUlt)) {
+        const diffP = +(pUlt - pIni).toFixed(2);
+        document.getElementById("headerSub").innerText = `Peso atual: ${pUlt} kg • Meta: 80,0 kg`;
+        document.getElementById("iniPesoAtual").innerText = `${pUlt} kg`;
+        document.getElementById("iniPesoSub").innerText = `Início: ${pIni} kg (${diffP > 0 ? '+' : ''}${diffP} kg)`;
+        document.getElementById("badgePesoTotal").innerText = `${diffP > 0 ? '+' : ''}${diffP} kg no total`;
+        const pctMeta = Math.max(0, Math.min(100, ((pIni - pUlt) / (pIni - DB.metaPeso)) * 100));
+        document.getElementById("iniPesoBar").style.width = pctMeta + "%";
+      }
 
+      const gIni = toNum(ini.Gordura_Pct), gUlt = toNum(ult.Gordura_Pct);
       document.getElementById("iniGordAtual").innerText = ult.Gordura_Pct ? `${ult.Gordura_Pct}%` : "--";
-      document.getElementById("iniGordSub").innerText = (ini.Gordura_Pct && ult.Gordura_Pct) ? `${(ult.Gordura_Pct - ini.Gordura_Pct).toFixed(1)}% vs início` : "";
+      document.getElementById("iniGordSub").innerText = (!isNaN(gIni) && !isNaN(gUlt)) ? `${(gUlt - gIni > 0 ? '+' : '') + (gUlt - gIni).toFixed(1)}% vs início` : "";
 
+      const mIni = toNum(ini.Musculo_Esq_Pct), mUlt = toNum(ult.Musculo_Esq_Pct);
       document.getElementById("iniMuscAtual").innerText = ult.Musculo_Esq_Pct ? `${ult.Musculo_Esq_Pct}%` : "--";
-      document.getElementById("iniMuscSub").innerText = (ini.Musculo_Esq_Pct && ult.Musculo_Esq_Pct) ? `${(ult.Musculo_Esq_Pct - ini.Musculo_Esq_Pct).toFixed(1)}% vs início` : "";
+      document.getElementById("iniMuscSub").innerText = (!isNaN(mIni) && !isNaN(mUlt)) ? `${(mUlt - mIni > 0 ? '+' : '') + (mUlt - mIni).toFixed(1)}% vs início` : "";
     }
 
     const cinturas = DB.medidas.filter(m => m.Cintura !== "");
     if (cinturas.length > 0) {
-      const cIni = parseFloat(cinturas[0].Cintura), cUlt = parseFloat(cinturas[cinturas.length - 1].Cintura);
-      const dC = +(cUlt - cIni).toFixed(1);
-      document.getElementById("iniCinturaAtual").innerText = `${cUlt.toFixed(1)} cm`;
-      document.getElementById("iniCinturaSub").innerText = `Início: ${cIni.toFixed(1)} cm (${dC > 0 ? '+' : ''}${dC} cm)`;
+      const cIni = toNum(cinturas[0].Cintura), cUlt = toNum(cinturas[cinturas.length - 1].Cintura);
+      if (!isNaN(cIni) && !isNaN(cUlt)) {
+        const dC = +(cUlt - cIni).toFixed(1);
+        document.getElementById("iniCinturaAtual").innerText = `${cUlt.toFixed(1)} cm`;
+        document.getElementById("iniCinturaSub").innerText = `Início: ${cIni.toFixed(1)} cm (${dC > 0 ? '+' : ''}${dC} cm)`;
+      }
     }
 
     const ultimosPorExame = obterPerfilUltimosExames();
@@ -696,8 +707,8 @@ html_final = r'''<!DOCTYPE html>
     const buildCard = (m, side) => {
       const validos = DB.medidas.filter(r => r[m.key] !== "");
       if (validos.length === 0) return `<div class="body-tag ${side}"><div class="bt-name">${m.label}</div><div class="bt-main">--</div><div class="bt-sub">Sem registro</div></div>`;
-      const ini = parseFloat(validos[0][m.key]);
-      const fim = parseFloat(validos[validos.length - 1][m.key]);
+      const ini = toNum(validos[0][m.key]);
+      const fim = toNum(validos[validos.length - 1][m.key]);
       const diff = +(fim - ini).toFixed(1);
       const bom = m.dir === "down" ? diff < 0 : diff > 0;
       const cls = diff === 0 ? "neutral" : (bom ? "good" : "bad");
@@ -739,7 +750,7 @@ html_final = r'''<!DOCTYPE html>
     ];
 
     document.getElementById("compTabela").innerHTML = linhas.map(l => {
-      const v1 = parseFloat(b[l.k]), v2 = parseFloat(a[l.k]);
+      const v1 = toNum(b[l.k]), v2 = toNum(a[l.k]);
       const d = (!isNaN(v1) && !isNaN(v2)) ? +(v2 - v1).toFixed(l.dec) : null;
       const cls = d === null || d === 0 ? "neutral" : ((l.menor ? d < 0 : d > 0) ? "good" : "bad");
       return `
@@ -901,9 +912,9 @@ html_final = r'''<!DOCTYPE html>
     const mapa = {};
     DB.exames.forEach(e => {
       if (!mapa[e.Exame] || e.Data >= mapa[e.Exame].Data) {
-        const val = parseFloat(String(e.Resultado).replace(",", "."));
-        const min = parseFloat(String(e.Ref_Min).replace(",", "."));
-        const max = parseFloat(String(e.Ref_Max).replace(",", "."));
+        const val = toNum(e.Resultado);
+        const min = toNum(e.Ref_Min);
+        const max = toNum(e.Ref_Max);
         let ok = true;
         if (!isNaN(val) && ((!isNaN(min) && val < min) || (!isNaN(max) && val > max))) ok = false;
         mapa[e.Exame] = { ...e, ok };
@@ -950,7 +961,7 @@ html_final = r'''<!DOCTYPE html>
     const datas = [...new Set(DB.exames.filter(e => p.exames.includes(e.Exame)).map(e => e.Data))].sort();
     const datasets = p.exames.map((nomeEx, i) => {
       const m = {};
-      DB.exames.filter(e => e.Exame === nomeEx).forEach(e => m[e.Data] = parseFloat(String(e.Resultado).replace(",", ".")));
+      DB.exames.filter(e => e.Exame === nomeEx).forEach(e => m[e.Data] = toNum(e.Resultado));
       return { label: nomeEx, data: datas.map(d => m[d] ?? null), borderColor: p.cores[i], backgroundColor: p.cores[i], borderWidth: 2, tension: 0.3, spanGaps: true };
     });
     if (charts["chartPainelComplementar"]) charts["chartPainelComplementar"].destroy();
@@ -966,7 +977,7 @@ html_final = r'''<!DOCTYPE html>
     if (charts["chartExame"]) charts["chartExame"].destroy();
     charts["chartExame"] = new Chart(document.getElementById("chartExame"), {
       type: "line",
-      data: { labels: lista.map(e => formatarDataBr(e.Data)), datasets: [{ data: lista.map(e => parseFloat(String(e.Resultado).replace(",", ".")) || null), borderColor: "#2563eb", borderWidth: 2.5, tension: 0.3 }] },
+      data: { labels: lista.map(e => formatarDataBr(e.Data)), datasets: [{ data: lista.map(e => toNum(e.Resultado) || null), borderColor: "#2563eb", borderWidth: 2.5, tension: 0.3 }] },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
     });
     document.getElementById("exameListaHistorico").innerHTML = [...lista].reverse().map(e => `
@@ -985,9 +996,9 @@ html_final = r'''<!DOCTYPE html>
       if (meta) ds.push({ data: labels.map(() => meta), borderColor: "#16a34a", borderDash: [5, 5], borderWidth: 1.5, pointRadius: 0 });
       charts[id] = new Chart(document.getElementById(id), { type: "line", data: { labels, datasets: ds }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
     };
-    mkChart("chartPeso", DB.bio.map(r => parseFloat(r.Peso_Kg) || null), "#2563eb", DB.metaPeso);
-    mkChart("chartGordura", DB.bio.map(r => parseFloat(r.Gordura_Pct) || null), "#f59e0b");
-    mkChart("chartMusculo", DB.bio.map(r => parseFloat(r.Musculo_Esq_Pct) || null), "#16a34a");
+    mkChart("chartPeso", DB.bio.map(r => toNum(r.Peso_Kg) || null), "#2563eb", DB.metaPeso);
+    mkChart("chartGordura", DB.bio.map(r => toNum(r.Gordura_Pct) || null), "#f59e0b");
+    mkChart("chartMusculo", DB.bio.map(r => toNum(r.Musculo_Esq_Pct) || null), "#16a34a");
   }
 
   function adicionarLinhaExame() {
@@ -1060,9 +1071,3 @@ html_final = r'''<!DOCTYPE html>
 </script>
 </body>
 </html>
-'''
-
-with open("index.html", "w", encoding="utf-8") as f:
-    f.write(html_final)
-
-print("index.html gerado com sucesso!")
