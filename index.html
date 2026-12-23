@@ -6,8 +6,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Saúde">
-  <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <title>Monitor de Saúde | Reilly</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -527,8 +529,7 @@
 <datalist id="examesSugestoes"></datalist>
 
 <script>
-  // COLE AQUI A URL /exec DA SUA IMPLANTAÇÃO DO APPS SCRIPT:
-  const API_URL = 'COLE_AQUI_A_SUA_URL_EXEC';
+  const API_URL = 'https://script.google.com/macros/s/AKfycby46szG52f5U6QUGUilkQj8ptK1jJbamKHfATzlXV4kWZUshIUXur2CtEksd36tZuqg2w/exec';
 
   let DB = { bio: [], medidas: [], exames: [], fotos: [], medicacoes: [], histMedicacoes: [], metaPeso: 80 };
   let charts = {};
@@ -578,10 +579,18 @@
     const t = document.getElementById("toast");
     t.innerText = msg;
     t.style.display = "block";
-    setTimeout(() => t.style.display = "none", 3000);
+    setTimeout(() => t.style.display = "none", 3200);
+  }
+
+  function urlValida_() {
+    return typeof API_URL === 'string' && API_URL.startsWith('https://script.google.com/macros/s/') && API_URL.endsWith('/exec');
   }
 
   async function apiPost(action, payload) {
+    if (!urlValida_()) {
+      toast("Verifique a URL /exec do Monitor de Saúde");
+      return { ok: false };
+    }
     const resp = await fetch(API_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -591,16 +600,23 @@
   }
 
   async function carregarDados() {
+    if (!urlValida_()) {
+      document.getElementById("headerSub").innerText = "Configure a URL /exec no index.html";
+      toast("Verifique a URL /exec no index.html");
+      return;
+    }
     try {
       const resp = await fetch(`${API_URL}?action=saude_dados`);
       const res = await resp.json();
-      if (res && res.ok) {
+      if (res && res.ok && res.data) {
         DB = res.data;
         inicializarUI();
       } else {
-        toast("Erro ao ler planilha");
+        document.getElementById("headerSub").innerText = "API sem dados de saúde";
+        toast(res && res.error ? res.error : "Verifique a URL /exec");
       }
     } catch (e) {
+      document.getElementById("headerSub").innerText = "Falha ao conectar na API";
       toast("Verifique a URL /exec ou conexão");
     }
   }
