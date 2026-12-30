@@ -19,21 +19,29 @@
   --navh:64px;
   --topoh:calc(env(safe-area-inset-top) + 102px);
   --topoh-simples:calc(env(safe-area-inset-top) + 70px);
+  --kb:0px;   /* altura do teclado virtual (visualViewport), via JS */
+  --vtop:0px; /* deslocamento do viewport visual (teclado iOS), via JS */
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0}
-html{scroll-padding-top:calc(var(--topoh) + 12px)}
+html,body{margin:0;padding:0;height:100%}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45;
+  /* app-shell: o documento NÃO rola (sem rubber-band empurrando as
+     barras fixas no iOS); só o container do meio (#app) rola */
+  position:fixed;inset:0;width:100%;overflow:hidden;overscroll-behavior:none;
 }
-#app{max-width:560px;margin:0 auto;padding:calc(var(--topoh-simples) + 14px) 14px calc(var(--navh) + env(safe-area-inset-bottom) + 28px)}
+#app{position:fixed;inset:0;max-width:560px;margin:0 auto;overflow-y:auto;overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  scroll-padding-top:calc(var(--topoh) + 12px);
+  scroll-padding-bottom:calc(var(--navh) + env(safe-area-inset-bottom) + var(--kb) + 24px);
+  padding:calc(var(--topoh-simples) + 14px) 14px calc(var(--navh) + env(safe-area-inset-bottom) + var(--kb) + 28px)}
 body[data-tab="hoje"] #app{padding-top:calc(var(--topoh) + 14px)}
 body:not([data-tab]) #app{padding-top:0}
 body.mock[data-tab] #app{padding-top:calc(var(--topoh-simples) + 48px)}
 body.mock[data-tab="hoje"] #app{padding-top:calc(var(--topoh) + 48px)}
 button{font:inherit;cursor:pointer}
-input,select,textarea{font:inherit;color:var(--ink)}
+input,select,textarea{font:inherit;color:var(--ink);scroll-margin-bottom:calc(var(--navh) + var(--kb) + 24px)}
 h1{font-size:21px;margin:0}
 h2{font-size:16px;margin:0 0 4px}
 h3{font-size:14px;margin:0 0 4px}
@@ -59,7 +67,7 @@ h3{font-size:14px;margin:0 0 4px}
 .delta.bom{color:var(--ok)} .delta.ruim{color:var(--bad)} .delta.neutro{color:var(--muted)}
 /* topo */
 /* faixa azul de cima: SEMPRE fixa no topo, só o meio rola */
-.topo{position:fixed;top:0;left:0;right:0;z-index:60;margin:0;
+.topo{position:fixed;top:var(--vtop);left:0;right:0;z-index:60;margin:0;
   padding:calc(env(safe-area-inset-top) + 18px) 18px 20px;
   background:linear-gradient(150deg,var(--navy) 0%,var(--navy2) 70%,#17457e 100%);color:#fff;
   border-radius:0 0 24px 24px;box-shadow:0 2px 14px rgba(11,31,58,.18)}
@@ -67,7 +75,7 @@ h3{font-size:14px;margin:0 0 4px}
 .topo .foto{width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.85);flex:none}
 .topo .saud{font-size:20px;font-weight:700;line-height:1.2}
 .topo .data{opacity:.82;font-size:13px;margin-top:2px}
-.topo-simples{position:fixed;top:0;left:0;right:0;z-index:60;margin:0;
+.topo-simples{position:fixed;top:var(--vtop);left:0;right:0;z-index:60;margin:0;
   padding:calc(env(safe-area-inset-top) + 14px) 18px 14px;
   background:linear-gradient(150deg,var(--navy),var(--navy2));color:#fff;border-radius:0 0 20px 20px;
   box-shadow:0 2px 14px rgba(11,31,58,.18)}
@@ -75,7 +83,9 @@ h3{font-size:14px;margin:0 0 4px}
 .topo-simples .foto{width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,.85)}
 /* navegação inferior: SEMPRE fixa no limite inferior da tela */
 #bottomNav{
-  position:fixed;left:0;right:0;bottom:0;z-index:60;
+  /* bottom negativo compensa o teclado: o menu NÃO sobe acima do
+     teclado, fica sempre no limite inferior físico da tela */
+  position:fixed;left:0;right:0;bottom:calc(-1 * var(--kb));z-index:60;
   background:rgba(255,255,255,.97);border-top:1px solid var(--line);
   padding-bottom:env(safe-area-inset-bottom);
   box-shadow:0 -2px 14px rgba(11,31,58,.08);
@@ -153,9 +163,9 @@ tr.duvida td{background:var(--warnbg)}
 .pin-input{letter-spacing:.55em;text-align:center;font-size:26px;font-weight:700}
 .erro{background:var(--badbg);color:var(--bad);border-radius:11px;padding:10px 12px;font-size:13.5px;margin:0 0 13px}
 .aviso{background:var(--warnbg);color:#7a5410;border-radius:11px;padding:10px 12px;font-size:13.5px;margin:0 0 13px}
-.banner-teste{position:fixed;top:var(--topoh-simples);left:0;right:0;z-index:55;margin:0;padding:7px 14px;
+.banner-teste{position:fixed;top:calc(var(--vtop) + var(--topoh-simples));left:0;right:0;z-index:55;margin:0;padding:7px 14px;
   background:#7c2d12;color:#fff;text-align:center;font-size:12.5px;font-weight:700;letter-spacing:.03em}
-body[data-tab="hoje"] .banner-teste{top:var(--topoh)}
+body[data-tab="hoje"] .banner-teste{top:calc(var(--vtop) + var(--topoh))}
 body:not([data-tab]) .banner-teste{top:0}
 /* sheet / modal */
 #sheetRoot:empty{display:none}
@@ -172,10 +182,16 @@ body:not([data-tab]) .banner-teste{top:0}
 #toast .caixa{background:var(--navy);color:#fff;border-radius:14px;padding:13px 15px;display:flex;align-items:center;gap:12px;
   box-shadow:0 10px 28px rgba(8,20,40,.35);font-size:14px}
 #toast button{background:none;border:0;color:#7dd3d8;font-weight:750;padding:4px 2px;flex:none}
-/* medir: corpo FIXO EM CIMA (abaixo do cabeçalho fixo), campos embaixo */
-.medir-boneco{position:sticky;top:calc(var(--topoh-simples) + 6px);z-index:5;background:var(--card);
-  padding:8px 0 10px;margin:0 -4px}
-body.mock .medir-boneco{top:calc(var(--topoh-simples) + 40px)}
+/* medir: boneco FIXO logo abaixo do cabeçalho fixo (não some ao rolar
+   nem com o teclado aberto); os campos rolam embaixo dele */
+.medir-boneco{position:fixed;top:calc(var(--vtop) + var(--topoh-simples) + 6px);left:50%;
+  transform:translateX(-50%);width:min(532px,calc(100% - 28px));z-index:55;
+  background:var(--card);border:1px solid var(--line);border-radius:16px;
+  box-shadow:0 6px 20px rgba(11,31,58,.13);padding:8px 0 8px}
+body.mock .medir-boneco{top:calc(var(--vtop) + var(--topoh-simples) + 40px)}
+/* espaço reservado no fluxo para o quadro fixo não cobrir os campos */
+.medir-espaco{height:252px}
+.medir-campo input{scroll-margin-top:calc(var(--topoh-simples) + 272px)}
 .medir-zoom{position:relative;width:170px;height:200px;margin:0 auto;overflow:hidden;border-radius:14px;
   background:#eef3fa;border:1px solid var(--line)}
 .medir-zoom .zoom-inner{position:absolute;left:28px;top:0;width:114px;transform-origin:0 0;
@@ -462,13 +478,14 @@ const MOCK_DB = (function () {
     [-76, 98.2, 28.4, 32.8, 12, 1951], [-46, 97.4, 27.6, 33.2, 12, 1944],
     [-16, 96.8, 26.9, 33.6, 11, 1938], [-2, 96.3, 26.4, 33.9, 11, 1933],
   ];
+  // ordem dos valores = ordem de PONTOS (chavesMed abaixo)
   const medLinhas = [
-    [-196, 41.5, 128, 112, 104, 38.5, 37.8, 108, 102, 62, 61, 41, 40.5, 39.5],
-    [-120, 41, 126, 110, 102, 38, 37.5, 106, 100.5, 61.5, 60.5, 40.8, 40.2, 39.2],
-    [-45, 40.5, 124, 108, 100, 37.5, 37, 104, 99, 61, 60, 40.5, 40, 39],
-    [-3, 40, 122, 106, 98, 37.2, 36.8, 102.5, 98, 60.5, 59.8, 40.2, 39.8, 38.8],
+    [-196, 41.5, 128, 112, 38.5, 37.8, 104, 102, 108, 112, 62, 61, 41, 40.5],
+    [-120, 41, 126, 110, 38, 37.5, 102, 100.5, 106, 110, 61.5, 60.5, 40.8, 40.2],
+    [-45, 40.5, 124, 108, 37.5, 37, 100, 99, 104, 108, 61, 60, 40.5, 40],
+    [-3, 40, 122, 106, 37.2, 36.8, 98, 98, 102.5, 106, 60.5, 59.8, 40.2, 39.8],
   ];
-  const chavesMed = ["Pescoco", "Ombro", "Peito", "Abdomen_Sup", "Abdomen_Inf", "Braco_Dir", "Braco_Esq", "Cintura", "Quadril", "Coxa_Dir", "Coxa_Esq", "Panturrilha_Dir", "Panturrilha_Esq"];
+  const chavesMed = ["Pescoco", "Ombro", "Peito", "Braco_Dir", "Braco_Esq", "Abdomen_Sup", "Abdomen_Inf", "Cintura", "Quadril", "Coxa_Dir", "Coxa_Esq", "Panturrilha_Dir", "Panturrilha_Esq"];
   function svgFoto(rotulo, cor) {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="' + cor + '"/>' +
       '<circle cx="300" cy="220" r="80" fill="#c9d6ea"/><rect x="215" y="320" width="170" height="330" rx="70" fill="#c9d6ea"/>' +
@@ -940,6 +957,31 @@ function renderNav() {
     (a.id === "hoje" && nAtencao ? '<span class="badge">' + nAtencao + "</span>" : "") +
     "</button>").join("") + "</div>";
 }
+function rolarTopo() {
+  const app = $("#app");
+  if (app) app.scrollTo(0, 0);
+  window.scrollTo(0, 0);
+}
+/* Teclado virtual (iOS): sem isto, o position:fixed inferior sobe para
+   cima do teclado e o topo pode deslocar. Mede pelo visualViewport e
+   publica --kb/--vtop para o CSS manter menu no limite físico inferior
+   e cabeçalho/boneco no topo visível. */
+function ajustarViewportTeclado() {
+  const vv = window.visualViewport;
+  let kb = 0, vtop = 0;
+  if (vv) {
+    kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    vtop = Math.max(0, Math.round(vv.offsetTop));
+  }
+  document.documentElement.style.setProperty("--kb", kb + "px");
+  document.documentElement.style.setProperty("--vtop", vtop + "px");
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", ajustarViewportTeclado);
+  window.visualViewport.addEventListener("scroll", ajustarViewportTeclado);
+}
+window.addEventListener("resize", ajustarViewportTeclado);
+ajustarViewportTeclado();
 function render() {
   const app = $("#app");
   if (!STATE.autenticado) { delete document.body.dataset.tab; renderNav(); return; }
@@ -1116,30 +1158,38 @@ function viewHoje() {
 
   return html;
 }
-function indicadorHtml(rotulo, valor, unidade, delta, menorMelhor, baseData, dec) {
+function indicadorHtml(rotulo, serie, unidade, menorMelhor, dec) {
+  // serie: [{data, valor}] ordenada, só registros COM valor do indicador
+  if (!serie.length) {
+    return '<div class="indicador"><div class="rotulo">' + esc(rotulo) + "</div>" +
+      '<div class="valor">— <span class="un">' + esc(unidade) + "</span></div>" +
+      '<div class="small muted">sem registro ainda</div></div>';
+  }
+  const prim = serie[0], ult = serie[serie.length - 1];
+  const delta = serie.length > 1 ? ult.valor - prim.valor : null;
+  const seta = delta == null || Math.abs(delta) < 0.05 ? "" : (delta > 0 ? "▲ " : "▼ ");
   return '<div class="indicador"><div class="rotulo">' + esc(rotulo) + "</div>" +
-    '<div class="valor">' + (valor == null ? "—" : esc(fmt(valor, dec))) + ' <span class="un">' + esc(unidade) + "</span></div>" +
-    (delta == null ? '<div class="small muted">sem base de comparação</div>'
-      : '<span class="delta ' + classeDelta(delta, menorMelhor) + '">' + esc(fmtDelta(delta, dec, unidade)) + '</span> <span class="tiny muted">vs. ' + esc(fmtData(baseData)) + "</span>") +
+    '<div class="valor">' + esc(fmt(ult.valor, dec)) + ' <span class="un">' + esc(unidade) + "</span></div>" +
+    (delta == null
+      ? '<div class="small muted">só um registro, em ' + esc(fmtData(ult.data)) + " — meça de novo para ver o resultado</div>"
+      : '<div class="small muted">primeira <b style="color:var(--ink)">' + esc(fmt(prim.valor, dec)) + (unidade ? " " + esc(unidade) : "") + "</b> (" + esc(fmtData(prim.data)) + ")" +
+        ' → última <b style="color:var(--ink)">' + esc(fmt(ult.valor, dec)) + (unidade ? " " + esc(unidade) : "") + "</b> (" + esc(fmtData(ult.data)) + ")</div>" +
+        '<div style="margin-top:3px"><span class="delta ' + classeDelta(delta, menorMelhor) + '">' + seta + esc(fmtDelta(delta, dec, unidade)) + '</span> <span class="tiny muted">resultado</span></div>') +
     "</div>";
 }
 function cardMelhoresIndicadores() {
-  const bio = bioOrdenada(), ult = ultimoBio();
-  const baseBio = registroBase(bio, "Data_Hora", 180);
-  const meds = medidasOrdenadas(), ultMed = meds.length ? meds[meds.length - 1] : null;
-  const baseMed = registroBase(meds, "Data", 180);
-  const deltaBio = campo => (ult && baseBio && baseBio !== ult && num(ult[campo]) != null && num(baseBio[campo]) != null)
-    ? num(ult[campo]) - num(baseBio[campo]) : null;
-  const cinturaAtual = ultMed ? num(ultMed.Abdomen_Inf) : null;
-  const deltaCintura = (ultMed && baseMed && baseMed !== ultMed && cinturaAtual != null && num(baseMed.Abdomen_Inf) != null)
-    ? cinturaAtual - num(baseMed.Abdomen_Inf) : null;
+  const bio = bioOrdenada(), meds = medidasOrdenadas();
+  const serieBio = campo => bio.filter(r => num(r[campo]) != null)
+    .map(r => ({ data: parseData(r.Data_Hora), valor: num(r[campo]) }));
+  const serieCintura = meds.filter(r => num(r.Abdomen_Inf) != null)
+    .map(r => ({ data: parseData(r.Data), valor: num(r.Abdomen_Inf) }));
   return '<section class="card"><h2>Melhores indicadores</h2>' +
-    '<p class="small muted" style="margin:0 0 11px">Comparação com o registro mais próximo de 180 dias atrás (data base em cada cartão).</p>' +
+    '<p class="small muted" style="margin:0 0 11px">Primeira medida, última medida e o resultado de cada indicador.</p>' +
     '<div class="grid2">' +
-    indicadorHtml("Gordura corporal", ult ? num(ult.Gordura_Pct) : null, "%", deltaBio("Gordura_Pct"), true, baseBio && parseData(baseBio.Data_Hora)) +
-    indicadorHtml("Músculo esquelético", ult ? num(ult.Musculo_Esq_Pct) : null, "%", deltaBio("Musculo_Esq_Pct"), false, baseBio && parseData(baseBio.Data_Hora)) +
-    indicadorHtml("Gordura visceral", ult ? num(ult.Gordura_Visceral) : null, "", deltaBio("Gordura_Visceral"), true, baseBio && parseData(baseBio.Data_Hora), 0) +
-    indicadorHtml("Cintura (menor circunferência)", cinturaAtual, "cm", deltaCintura, true, baseMed && parseData(baseMed.Data)) +
+    indicadorHtml("Gordura corporal", serieBio("Gordura_Pct"), "%", true) +
+    indicadorHtml("Músculo esquelético", serieBio("Musculo_Esq_Pct"), "%", false) +
+    indicadorHtml("Gordura visceral", serieBio("Gordura_Visceral"), "", true, 0) +
+    indicadorHtml("Cintura (menor circunferência)", serieCintura, "cm", true) +
     "</div></section>";
 }
 function cardPesoHoje() {
@@ -1150,20 +1200,22 @@ function cardPesoHoje() {
       '<button type="button" class="btn small accent" data-act="nova-bio">Lançar bioimpedância</button></section>';
   }
   const ult = bio[bio.length - 1], atual = num(ult.Peso_Kg);
-  const base = registroBase(bio, "Data_Hora", 180);
-  const delta = (base && base !== ult) ? atual - num(base.Peso_Kg) : null;
+  const prim = bio[0];
+  const delta = bio.length > 1 ? atual - num(prim.Peso_Kg) : null;
   const faltam = atual - meta;
+  // TODAS as pesagens no gráfico da home, igual à aba Corpo: curva completa
   const pontos = bio.map(r => ({ x: parseData(r.Data_Hora), y: num(r.Peso_Kg) }));
   return '<section class="card"><h2>Evolução do peso</h2>' +
     '<div class="row" style="align-items:baseline;gap:14px;flex-wrap:wrap">' +
     '<div><span style="font-size:27px;font-weight:780">' + esc(fmt(atual)) + '</span> <span class="muted">kg</span>' +
     '<div class="tiny muted">' + esc(fmtData(ult.Data_Hora)) + "</div></div>" +
-    (delta == null ? "" : '<div><span class="delta ' + classeDelta(delta, true) + '">' + esc(fmtDelta(delta, 1, "kg")) + '</span><div class="tiny muted">vs. ' + esc(fmtData(base.Data_Hora)) + "</div></div>") +
+    (delta == null ? "" : '<div><span class="delta ' + classeDelta(delta, true) + '">' + esc(fmtDelta(delta, 1, "kg")) + '</span><div class="tiny muted">desde a primeira (' + esc(fmtData(prim.Data_Hora)) + ")</div></div>") +
     '<div class="grow" style="text-align:right">' +
     (faltam > 0 ? '<b>' + esc(fmt(faltam)) + " kg</b> <span class=\"muted small\">para a meta de " + esc(fmt(meta, 0)) + " kg</span>"
                 : '<span class="chip ok">Meta de ' + esc(fmt(meta, 0)) + " kg alcançada</span>") +
     "</div></div>" +
-    lineChart([{ nome: "Peso", cor: "#0e7c86", pontos: pontos }], { altura: 130, area: true, meta: meta, unidade: "kg" }) +
+    '<p class="small muted" style="margin:6px 0 0">Todas as ' + bio.length + " pesagens, de " + esc(fmtData(prim.Data_Hora)) + " a " + esc(fmtData(ult.Data_Hora)) + ".</p>" +
+    lineChart([{ nome: "Peso", cor: "#0e7c86", pontos: pontos }], { altura: 175, area: true, meta: meta, unidade: "kg" }) +
     '<button type="button" class="btn small ghost" data-act="aba" data-arg="corpo">Ver detalhe no Corpo</button></section>';
 }
 function cardMedidasHoje() {
@@ -1422,7 +1474,7 @@ function iniciarMedir(sessaoExistente) {
   });
   UI.tab = "medir";
   render();
-  window.scrollTo(0, 0);
+  rolarTopo();
 }
 function viewMedir() {
   if (!MEDIR) { UI.tab = "corpo"; return viewCorpo(); }
@@ -1436,7 +1488,7 @@ function viewMedir() {
     (MEDIR.anterior ? '<span class="muted">Anterior: ' + esc(fmtData(MEDIR.anterior.Data)) + "</span>" : '<span class="muted">Primeira sessão</span>') + "</div>" +
     '<div class="progresso" style="margin:6px 0 4px"><div id="medirProgressoBarra" style="width:0%"></div></div>';
   html += '<div class="instrucao" id="medirInstrucao"></div>';
-  html += '<div class="medir-boneco" id="medirBoneco"></div>';
+  html += '<div class="medir-boneco" id="medirBoneco"></div><div class="medir-espaco" aria-hidden="true"></div>';
   html += '<div class="medir-campos">' + PONTOS.map(p => {
     const ant = MEDIR.anterior ? num(MEDIR.anterior[p.chave]) : null;
     return '<div class="medir-campo"><label for="medir-' + p.chave + '"><span>' + esc(p.nome) + "</span>" +
@@ -2173,7 +2225,7 @@ document.addEventListener("click", async ev => {
   const act = el.getAttribute("data-act"), arg = el.getAttribute("data-arg");
   try {
     switch (act) {
-      case "aba": UI.tab = arg; MEDIR = null; render(); window.scrollTo(0, 0); break;
+      case "aba": UI.tab = arg; MEDIR = null; render(); rolarTopo(); break;
       case "tentar-boot": boot(); break;
       case "fechar-sheet": fecharSheet(); break;
       case "sheet-fundo": if (ev.target === el) fecharSheet(); break;
@@ -2187,7 +2239,7 @@ document.addEventListener("click", async ev => {
         if (s) iniciarMedir(s);
         break;
       }
-      case "ver-ponto": UI.ponto = arg; UI.tab = "corpo"; render(); window.scrollTo(0, 0); break;
+      case "ver-ponto": UI.ponto = arg; UI.tab = "corpo"; render(); rolarTopo(); break;
       case "periodo-peso": UI.periodoPeso = arg; render(); break;
       case "toggle-sessoes": UI.verTodasSessoes = !UI.verTodasSessoes; render(); break;
       case "toggle-historico-med": UI.verHistoricoMed = !UI.verHistoricoMed; render(); break;
@@ -2314,6 +2366,9 @@ document.addEventListener("focusin", ev => {
   if (el.hasAttribute && el.hasAttribute("data-ponto") && MEDIR) {
     MEDIR.foco = el.getAttribute("data-ponto");
     atualizarMedirUI(true);
+    // com o teclado aberto, traz o campo para a faixa visível entre o
+    // boneco fixo (em cima) e o teclado (embaixo)
+    setTimeout(() => { try { el.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {} }, 350);
   }
 });
 document.addEventListener("focusout", ev => {
