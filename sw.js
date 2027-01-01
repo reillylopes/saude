@@ -1,7 +1,7 @@
 /* Monitor de Saúde — service worker
-   Cache do shell (versão monitor-saude-v2). A API (POST) nunca é
+   Cache do shell (versão monitor-saude-v3). A API (POST) nunca é
    cacheada; o index é network-first para publicar sem travar. */
-const CACHE = "monitor-saude-v2";
+const CACHE = "monitor-saude-v3";
 const SHELL = [
   "./",
   "./index.html",
@@ -60,4 +60,34 @@ self.addEventListener("fetch", event => {
       return cached || rede;
     })
   );
+});
+
+/* ---------- push de medicação ---------- */
+self.addEventListener("push", event => {
+  let dados = {};
+  try { dados = event.data ? event.data.json() : {}; } catch (e) {
+    dados = { corpo: event.data ? event.data.text() : "" };
+  }
+  const titulo = dados.titulo || "Hora de tomar";
+  event.waitUntil(self.registration.showNotification(titulo, {
+    body: dados.corpo || "Confira a dose na aba Medicação.",
+    icon: "icon-192.png",
+    badge: "icon-192.png",
+    tag: dados.tag || "dose",
+    data: { url: dados.url || "./#medicacao", medId: dados.medId || null },
+  }));
+});
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const destino = new URL((event.notification.data && event.notification.data.url) || "./#medicacao",
+    self.registration.scope).href;
+  event.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(janelas => {
+    for (const janela of janelas) {
+      if ("focus" in janela) {
+        if ("navigate" in janela) janela.navigate(destino).catch(() => {});
+        return janela.focus();
+      }
+    }
+    return clients.openWindow(destino);
+  }));
 });
