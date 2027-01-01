@@ -139,6 +139,9 @@ h3{font-size:14px;margin:0 0 4px}
 /* listas */
 .item-lista{display:flex;align-items:center;gap:11px;padding:12px 0;border-top:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left}
 .item-lista:first-of-type{border-top:0}
+/* ícone solto em lista/botão: tamanho fixo, nunca estica espremendo o texto */
+.item-lista>svg{width:21px;height:21px;flex:none;color:var(--navy)}
+.btn svg{width:18px;height:18px;flex:none}
 table.tabela{width:100%;border-collapse:collapse;font-size:13.5px}
 table.tabela th{text-align:left;color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;padding:6px 6px;border-bottom:1px solid var(--line)}
 table.tabela td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -918,17 +921,31 @@ function definirLembrete(id, ligado) {
     localStorage.setItem("saude-lembretes", JSON.stringify(mapa));
   } catch (e) {}
 }
+function textoLembrete(m) {
+  try {
+    const mapa = JSON.parse(localStorage.getItem("saude-textos-lembrete") || "{}");
+    return String(mapa[String(m.ID)] || "").slice(0, 120);
+  } catch (e) { return ""; }
+}
+function definirTextoLembrete(id, texto) {
+  try {
+    const mapa = JSON.parse(localStorage.getItem("saude-textos-lembrete") || "{}");
+    const limpo = String(texto || "").trim().slice(0, 120);
+    if (limpo) mapa[String(id)] = limpo; else delete mapa[String(id)];
+    localStorage.setItem("saude-textos-lembrete", JSON.stringify(mapa));
+  } catch (e) {}
+}
 function agendaPush() {
   return ((D() && D().medicacoes) || [])
     .filter(m => medAtiva(m) && lembreteLigado(m) && horariosMed(m).length)
-    .map(m => ({
+    .map(m => Object.assign({
       id: String(m.ID), nome: m.Nome || "", dosagem: m.Dosagem || "",
       horarios: horariosMed(m), modo: modoMed(m),
       diasSemana: String(m.DiasSemana || "").split(/[,;]/).map(x => parseInt(x, 10)).filter(n => !isNaN(n)),
       periodicidadeDias: num(m.Periodicidade_Dias) || 1,
       cicloOn: num(m.CicloOn) || 0, cicloOff: num(m.CicloOff) || 0,
       dataInicio: parseData(m.DataInicio) || "", dataFim: parseData(m.DataFim) || "",
-    }));
+    }, textoLembrete(m) ? { texto: textoLembrete(m) } : {}));
 }
 function b64urlParaUint8(b64) {
   const pad = "=".repeat((4 - b64.length % 4) % 4);
@@ -1009,7 +1026,7 @@ function cardPush() {
   };
   const e = estados[PUSH.estado] || estados.desconhecido;
   return '<section class="card"><h2>Lembretes push de medicação</h2>' +
-    '<div class="item-lista">' + ICO.medicacao + '<div class="grow"><b>Push no horário da dose</b>' +
+    '<div class="item-lista"><div class="atencao-icone" style="background:#eef6f7;color:var(--accent)">' + ICO.medicacao + '</div><div class="grow"><b>Push no horário da dose</b>' +
     '<div class="small muted">' + esc(e[2]) + '</div></div>' +
     '<span class="chip ' + e[1] + '">' + esc(e[0]) + "</span></div>" +
     (PUSH.estado !== "ativo"
@@ -2170,6 +2187,10 @@ function sheetMed(m) {
     '<div class="campo"><label for="medLembrete">Lembrete push desta medicação</label><select id="medLembrete">' +
     '<option value="SIM"' + (!m.ID || lembreteLigado(m) ? " selected" : "") + '>Ligado — avisar no horário</option>' +
     '<option value="NAO"' + (m.ID && !lembreteLigado(m) ? " selected" : "") + ">Desligado</option></select></div>" +
+    '<div class="campo"><label for="medTextoPush">Texto do lembrete (opcional)</label>' +
+    '<input id="medTextoPush" type="text" maxlength="120" value="' + esc(m.ID ? textoLembrete(m) : "") + '" ' +
+    'placeholder="Hora de tomar: ' + esc([m.Nome, m.Dosagem].filter(Boolean).join(" ") || "nome e dosagem da medicação") + '">' +
+    '<div class="ajuda">É o texto que aparece no push, abaixo do título &quot;Hora de tomar&quot;. Vazio usa o padrão acima. Máximo de 120 caracteres.</div></div>' +
     (m.ID ? '<div class="campo"><label for="medAtivo">Situação</label><select id="medAtivo">' +
       '<option value="SIM"' + (medAtiva(m) ? " selected" : "") + '>Ativa</option>' +
       '<option value="NAO"' + (!medAtiva(m) ? " selected" : "") + ">Inativa</option></select></div>" : "") +
@@ -2193,17 +2214,19 @@ function dadosFormMed() {
 }
 async function salvarMed() {
   const lembrete = $("#medLembrete") ? $("#medLembrete").value === "SIM" : true;
+  const textoPush = $("#medTextoPush") ? $("#medTextoPush").value : "";
   const dados = dadosFormMed();
   if (!dados.Nome) { toast("Informe o nome da medicação."); return; }
   if (dados.Modo === "dias_semana" && !dados.DiasSemana) { toast("Escolha pelo menos um dia da semana."); return; }
   const id = MED_FORM.id;
   const antigo = id ? Object.assign({}, (D().medicacoes || []).find(x => String(x.ID) === String(id))) : null;
+  const textoAntigo = id ? textoLembrete({ ID: id }) : "";
   try {
     let idNovo = id;
     if (id) await api("saude_med_editar", { id: id, dados: dados });
     else { const r = await api("saude_med_nova", dados); idNovo = r.id || null; }
     fecharSheet();
-    if (idNovo) definirLembrete(idNovo, lembrete);
+    if (idNovo) { definirLembrete(idNovo, lembrete); definirTextoLembrete(idNovo, textoPush); }
     await carregarEstado(); render(); sincronizarPush();
     if (antigo) {
       toast("Medicação atualizada.", "Desfazer", async () => {
@@ -2211,7 +2234,8 @@ async function salvarMed() {
         ["Nome", "Dosagem", "Forma", "Modo", "Periodicidade_Dias", "DiasSemana", "CicloOn", "CicloOff", "Horarios", "Estoque", "DataInicio", "DataFim", "Obs", "Ativo"]
           .forEach(k => voltar[k] = antigo[k] == null ? "" : antigo[k]);
         await api("saude_med_editar", { id: id, dados: voltar });
-        await recarregar("Edição desfeita.");
+        definirTextoLembrete(id, textoAntigo);
+        await recarregar("Edição desfeita."); sincronizarPush();
       });
     } else {
       toast("Medicação cadastrada.", idNovo ? "Desfazer" : null, idNovo ? async () => {
