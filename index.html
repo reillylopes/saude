@@ -23,7 +23,11 @@
   --vtop:0px; /* deslocamento do viewport visual (teclado iOS), via JS */
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;height:100%}
+/* fundo do documento azul-marinho: se o viewport do PWA no iPhone
+   terminar acima do limite físico, a faixa abaixo da barra inferior
+   aparece azul (mesma cor da barra), nunca um vão claro */
+html{margin:0;padding:0;height:100%;height:100dvh;background:var(--navy)}
+body{margin:0;padding:0;height:100%;height:100dvh}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45;
@@ -31,7 +35,7 @@ body{
      barras fixas no iOS); só o container do meio (#app) rola */
   position:fixed;inset:0;width:100%;overflow:hidden;overscroll-behavior:none;
 }
-#app{position:fixed;inset:0;max-width:560px;margin:0 auto;overflow-y:auto;overflow-x:hidden;
+#app{position:fixed;top:0;left:0;right:0;height:100%;height:100dvh;max-width:560px;margin:0 auto;overflow-y:auto;overflow-x:hidden;
   -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
   scroll-padding-top:calc(var(--topoh) + 12px);
   scroll-padding-bottom:calc(var(--navh) + env(safe-area-inset-bottom) + var(--kb) + 24px);
@@ -81,22 +85,29 @@ h3{font-size:14px;margin:0 0 4px}
   box-shadow:0 2px 14px rgba(11,31,58,.18)}
 .topo-simples .row{max-width:532px;margin:0 auto}
 .topo-simples .foto{width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,.85)}
-/* navegação inferior: SEMPRE fixa no limite inferior da tela */
+/* navegação inferior: SEMPRE fixa no limite inferior da tela, AZUL
+   igual à barra de cima (pedido de Reilly, para destacar) */
 #bottomNav{
   /* bottom negativo compensa o teclado: o menu NÃO sobe acima do
-     teclado, fica sempre no limite inferior físico da tela */
+     teclado, fica sempre no limite inferior físico da tela.
+     Com teclado fechado (--kb:0) é bottom:0, encostada no limite. */
   position:fixed;left:0;right:0;bottom:calc(-1 * var(--kb));z-index:60;
-  background:rgba(255,255,255,.97);border-top:1px solid var(--line);
-  padding-bottom:env(safe-area-inset-bottom);
-  box-shadow:0 -2px 14px rgba(11,31,58,.08);
+  background:linear-gradient(150deg,var(--navy) 0%,var(--navy2) 70%,#17457e 100%);
+  border-top:1px solid rgba(255,255,255,.16);
+  box-shadow:0 -2px 14px rgba(11,31,58,.28);
 }
-#bottomNav .inner{max-width:560px;margin:0 auto;display:flex;height:var(--navh)}
-#bottomNav button{flex:1;background:none;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-  color:var(--muted);font-size:11px;font-weight:600;position:relative;padding:0}
+/* altura total = menu + área segura; os itens descem até perto do
+   limite inferior (só o respiro do home indicator fica abaixo do
+   texto), em vez de flutuarem com uma faixa vazia embaixo */
+#bottomNav .inner{max-width:560px;margin:0 auto;display:flex;
+  height:calc(var(--navh) + env(safe-area-inset-bottom))}
+#bottomNav button{flex:1;background:none;border:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;
+  color:rgba(255,255,255,.72);font-size:11px;font-weight:600;position:relative;
+  padding:8px 0 max(9px,calc(env(safe-area-inset-bottom) - 15px))}
 #bottomNav button svg{width:23px;height:23px}
-#bottomNav button.ativo{color:var(--navy)}
-#bottomNav button.ativo::before{content:"";position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 4px 4px;background:var(--accent)}
-#bottomNav .badge{position:absolute;top:6px;right:calc(50% - 20px);background:var(--bad);color:#fff;border-radius:999px;
+#bottomNav button.ativo{color:#fff;font-weight:750}
+#bottomNav button.ativo::before{content:"";position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 4px 4px;background:#fff}
+#bottomNav .badge{position:absolute;top:8px;right:calc(50% - 20px);background:var(--bad);color:#fff;border:2px solid var(--navy);border-radius:999px;
   min-width:17px;height:17px;font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}
 /* atenção */
 .atencao-item{display:flex;gap:11px;align-items:flex-start;padding:11px 0;border-top:1px solid var(--line)}
@@ -1114,6 +1125,9 @@ function ajustarViewportTeclado() {
   let kb = 0, vtop = 0;
   if (vv) {
     kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    /* diferença pequena sem teclado (área segura/cromo do iOS) não é
+       teclado: zera para a barra ficar exatamente em bottom:0 */
+    if (kb < 80) kb = 0;
     vtop = Math.max(0, Math.round(vv.offsetTop));
   }
   document.documentElement.style.setProperty("--kb", kb + "px");
