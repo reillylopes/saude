@@ -946,12 +946,35 @@ function definirTextoLembrete(id, texto) {
     localStorage.setItem("saude-textos-lembrete", JSON.stringify(mapa));
   } catch (e) {}
 }
+function modoLembretePadrao(m) {
+  // Rotina (um horário só): avisa às 8h no dia de tomar.
+  // Horário rígido (vários horários no dia, ex.: antibiótico): avisa em cada horário.
+  return horariosMed(m || {}).length > 1 ? "horario" : "oito";
+}
+function modoLembreteSalvo(m) {
+  try {
+    const mapa = JSON.parse(localStorage.getItem("saude-modo-lembrete") || "{}");
+    const v = mapa[String(m && m.ID)];
+    return v === "oito" || v === "horario" ? v : null;
+  } catch (e) { return null; }
+}
+function modoLembrete(m) { return modoLembreteSalvo(m) || modoLembretePadrao(m); }
+function definirModoLembrete(id, modo) {
+  try {
+    const mapa = JSON.parse(localStorage.getItem("saude-modo-lembrete") || "{}");
+    mapa[String(id)] = modo === "horario" ? "horario" : "oito";
+    localStorage.setItem("saude-modo-lembrete", JSON.stringify(mapa));
+  } catch (e) {}
+}
+function horariosPush(m) {
+  return modoLembrete(m) === "oito" ? ["08:00"] : horariosMed(m);
+}
 function agendaPush() {
   return ((D() && D().medicacoes) || [])
-    .filter(m => medAtiva(m) && lembreteLigado(m) && horariosMed(m).length)
+    .filter(m => medAtiva(m) && lembreteLigado(m) && horariosPush(m).length)
     .map(m => Object.assign({
       id: String(m.ID), nome: m.Nome || "", dosagem: m.Dosagem || "",
-      horarios: horariosMed(m), modo: modoMed(m),
+      horarios: horariosPush(m), modo: modoMed(m),
       diasSemana: String(m.DiasSemana || "").split(/[,;]/).map(x => parseInt(x, 10)).filter(n => !isNaN(n)),
       periodicidadeDias: num(m.Periodicidade_Dias) || 1,
       cicloOn: num(m.CicloOn) || 0, cicloOff: num(m.CicloOff) || 0,
@@ -2170,7 +2193,7 @@ async function salvarBio(form) {
 let MED_FORM = null;
 function sheetMed(m) {
   m = m || {};
-  MED_FORM = { id: m.ID || null, diasSemana: String(m.DiasSemana || "").split(/[,;]/).map(s => parseInt(s, 10)).filter(n => !isNaN(n)) };
+  MED_FORM = { id: m.ID || null, modoLembreteManual: !!modoLembreteSalvo(m), diasSemana: String(m.DiasSemana || "").split(/[,;]/).map(s => parseInt(s, 10)).filter(n => !isNaN(n)) };
   const modo = m.ID ? modoMed(m) : "diario";
   const nomesDias = ["D", "S", "T", "Q", "Q", "S", "S"];
   abrirSheet(cabSheet(m.ID ? "Editar medicação" : "Cadastrar medicação") +
@@ -2199,8 +2222,12 @@ function sheetMed(m) {
     "</div>" +
     campoTexto("medObs", "Observação", m.Obs) +
     '<div class="campo"><label for="medLembrete">Lembrete push desta medicação</label><select id="medLembrete">' +
-    '<option value="SIM"' + (!m.ID || lembreteLigado(m) ? " selected" : "") + '>Ligado — avisar no horário</option>' +
-    '<option value="NAO"' + (m.ID && !lembreteLigado(m) ? " selected" : "") + ">Desligado</option></select></div>" +
+    '<option value="SIM"' + (!m.ID || lembreteLigado(m) ? " selected" : "") + '>Ligado</option>' +
+    '<option value="NAO"' + (m.ID && !lembreteLigado(m) ? " selected" : "") + '>Desligado</option></select></div>' +
+    '<div class="campo"><label for="medModoLembrete">Quando avisar</label><select id="medModoLembrete">' +
+    '<option value="oito"' + (modoLembrete(m.ID ? m : { Horarios: m.Horarios || "08:00" }) === "oito" ? " selected" : "") + '>Às 8h no dia de tomar</option>' +
+    '<option value="horario"' + (modoLembrete(m.ID ? m : { Horarios: m.Horarios || "08:00" }) === "horario" ? " selected" : "") + '>No horário da dose</option></select>' +
+    '<div class="ajuda">Rotina diária: às 8h no dia de tomar. Horário rígido (antibiótico): em cada horário cadastrado.</div></div>' +
     '<div class="campo"><label for="medTextoPush">Texto do lembrete (opcional)</label>' +
     '<input id="medTextoPush" type="text" maxlength="120" value="' + esc(m.ID ? textoLembrete(m) : "") + '" ' +
     'placeholder="Hora de tomar: ' + esc([m.Nome, m.Dosagem].filter(Boolean).join(" ") || "nome e dosagem da medicação") + '">' +
@@ -2209,6 +2236,12 @@ function sheetMed(m) {
       '<option value="SIM"' + (medAtiva(m) ? " selected" : "") + '>Ativa</option>' +
       '<option value="NAO"' + (!medAtiva(m) ? " selected" : "") + ">Inativa</option></select></div>" : "") +
     '<button type="submit" class="btn accent block">' + (m.ID ? "Salvar alterações" : "Cadastrar medicação") + "</button></form>");
+  const selModoLembrete = $("#medModoLembrete"), campoHorarios = $("#medHorarios");
+  if (selModoLembrete) selModoLembrete.addEventListener("change", () => { MED_FORM.modoLembreteManual = true; });
+  if (campoHorarios && selModoLembrete) campoHorarios.addEventListener("input", () => {
+    if (!MED_FORM.modoLembreteManual)
+      selModoLembrete.value = modoLembretePadrao({ Horarios: campoHorarios.value });
+  });
   $("#medNome").focus();
 }
 function dadosFormMed() {
@@ -2229,18 +2262,20 @@ function dadosFormMed() {
 async function salvarMed() {
   const lembrete = $("#medLembrete") ? $("#medLembrete").value === "SIM" : true;
   const textoPush = $("#medTextoPush") ? $("#medTextoPush").value : "";
+  const modoPush = $("#medModoLembrete") ? $("#medModoLembrete").value : "oito";
   const dados = dadosFormMed();
   if (!dados.Nome) { toast("Informe o nome da medicação."); return; }
   if (dados.Modo === "dias_semana" && !dados.DiasSemana) { toast("Escolha pelo menos um dia da semana."); return; }
   const id = MED_FORM.id;
   const antigo = id ? Object.assign({}, (D().medicacoes || []).find(x => String(x.ID) === String(id))) : null;
   const textoAntigo = id ? textoLembrete({ ID: id }) : "";
+  const modoPushAntigo = id ? modoLembrete({ ID: id, Horarios: antigo ? antigo.Horarios : "" }) : null;
   try {
     let idNovo = id;
     if (id) await api("saude_med_editar", { id: id, dados: dados });
     else { const r = await api("saude_med_nova", dados); idNovo = r.id || null; }
     fecharSheet();
-    if (idNovo) { definirLembrete(idNovo, lembrete); definirTextoLembrete(idNovo, textoPush); }
+    if (idNovo) { definirLembrete(idNovo, lembrete); definirTextoLembrete(idNovo, textoPush); definirModoLembrete(idNovo, modoPush); }
     await carregarEstado(); render(); sincronizarPush();
     if (antigo) {
       toast("Medicação atualizada.", "Desfazer", async () => {
@@ -2249,6 +2284,7 @@ async function salvarMed() {
           .forEach(k => voltar[k] = antigo[k] == null ? "" : antigo[k]);
         await api("saude_med_editar", { id: id, dados: voltar });
         definirTextoLembrete(id, textoAntigo);
+        if (modoPushAntigo) definirModoLembrete(id, modoPushAntigo);
         await recarregar("Edição desfeita."); sincronizarPush();
       });
     } else {
